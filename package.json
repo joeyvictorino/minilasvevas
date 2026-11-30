@@ -2,7 +2,7 @@
   "name": "mini-las-vegas",
   "version": "0.1.0",
   "private": true,
-  "description": "A hand-drawn, living miniature of Las Vegas for the World Affairs Council of Las Vegas. Non-commercial, educational.",
+  "description": "A living miniature of Las Vegas in isometric pixel art for the World Affairs Council of Las Vegas. Non-commercial, educational.",
   "license": "MIT",
   "type": "module",
   "engines": {

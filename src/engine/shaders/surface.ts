@@ -109,7 +109,7 @@ void main(){
   n = len > 0.0 ? n / len : vec3(0.0, 1.0, 0.0);
 
   // Roads and runways carry a number of their own where other things carry their sway.
-  bool paved = pat > 32.5 && pat < 36.5;
+  bool paved = (pat > 32.5 && pat < 36.5) || abs(pat - 38.0) < 0.5 || abs(pat - 41.0) < 0.5;
   vAux = paved ? max(normal.w, 0.0) : 0.0;
   // A bulb (a glow surface with edge 207) never draws smaller than a couple of pixels: strings of
   // lights and aircraft beacons stay points of light from far off.
@@ -235,11 +235,20 @@ float heightOver(vec2 xz){ return uMap.w - texture(tHeight, mapUv(xz)).x * uMapR
 // nudged by a slow noise, so the edge of the shade wanders like a pencilled one instead of being ruled.
 float grounding(vec3 n){
   if (uGround <= 0.0) return 0.0;
+#ifdef PIXEL
+  vec2 xz = vW.xz;                       // a shadow's edge is ruled, not pencilled
+#else
   vec2 xz = vW.xz + (vec2(n2(vW.xz * 1.1), n2(vW.xz * 1.1 + 9.0)) - 0.5) * 0.2;
+#endif
   if (n.y > 0.5) {
     vec4 sh = texture(tShade, mapUv(xz));
     float contact = smoothstep(0.06, 0.45, sh.r) * 0.72;
+#ifdef PIXEL
+    contact *= 0.5;
+    float thrown = step(uSlope, sh.g * 3.0) * uCast;      // a hard shadow, as a low-resolution game draws one
+#else
     float thrown = smoothstep(uSlope - 0.1, uSlope + 0.1, sh.g * 3.0) * uCast;
+#endif
     float cover = smoothstep(0.3, 0.8, heightOver(xz) - vW.y) * 0.8;        // under a canopy, an arch, a deck
     return max(max(contact, thrown), cover);
   }
@@ -288,12 +297,22 @@ float waveMarks(vec2 p, vec2 r, float C, float j, float seed, float lenA, float 
   return (1.0 - smoothstep(w - fw, w + fw, abs(lp.y - wav))) * smoothstep(len, len - taper, abs(lp.x)) * smoothstep(0.25, 0.7, life);
 }
 
+#ifdef PIXEL
+// Pixel art: a mark is on or off, never half-lit, and one thinner than a pixel is drawn a pixel wide.
+float lineAA(float d, float w){ return step(d, max(w, fwidth(d) * 0.55)); }
+float band(float d, float w){ return step(abs(d), max(w, fwidth(d) * 0.55)); }
+#else
 float lineAA(float d, float w){ float fw = fwidth(d) * 1.2; return 1.0 - smoothstep(w - fw, w + fw, d); }
 float band(float d, float w){ float fw = fwidth(d) * 1.2; return 1.0 - smoothstep(w - fw, w + fw, abs(d)); }
+#endif
 // Marks whose period shrinks to a couple of pixels fade out instead of turning to noise.
 float fade(float period){ return clamp((period * PX - 2.5) / 4.0, 0.0, 1.0); }
 // A box from lo to hi inside a cell (f from 0 to 1), with soft edges a pixel wide.
 float boxAA(vec2 f, vec2 lo, vec2 hi){
+#ifdef PIXEL
+  vec2 hard = step(lo, f) * step(f, hi);
+  return hard.x * hard.y;
+#endif
   vec2 fw = fwidth(f) * 0.9 + 1e-5;
   vec2 a = smoothstep(lo - fw, lo + fw, f) * (1.0 - smoothstep(hi - fw, hi + fw, f));
   return a.x * a.y;
@@ -374,6 +393,10 @@ vec3 desertLook(vec3 c, out float pen){
 // The stepped tone for a normal: 1 lit, down to 0.66 facing away.
 float toneOf(vec3 n){
   float d = dot(n, uLight);
+#ifdef PIXEL
+  // Pixel art: fewer tones and further apart. A roof, a wall in the light, a wall out of it.
+  return d > 0.72 ? 1.0 : (d > 0.3 ? 0.84 : (d > -0.12 ? 0.64 : 0.52));
+#endif
   return d > 0.75 ? 1.0 : (d > 0.35 ? 0.9 : (d > -0.1 ? 0.79 : (d > -0.42 ? 0.71 : 0.66)));
 }
 vec3 shade(vec3 c, float s){
@@ -441,22 +464,63 @@ float panes(vec2 wall, vec2 cell, vec2 lo, vec2 hi, out vec2 cellId){
 // Cars on a road. u runs 0 to 1 across it and v is the distance along it; lanes is how many lanes
 // there are, half each way. By day a car is a small box of its own colour; at night it is a pair of
 // lights, white ahead and red behind, and from far off a lane is a stream of them.
+#ifdef PIXEL
+// A tree, painted on the ground it stands on: its shadow, and its crown standing a little way up the
+// page from its foot, pale toward the light and dark-edged away from it. At most one in each square of
+// a grid one cell wide, and that share of the squares have one.
+vec3 trees(vec3 col, vec2 p, float cell, float share, float seed, float s){
+  if (cell * PX < 9.0) return col;
+  vec2 g = p / cell; vec2 ci = floor(g); vec2 f = fract(g);
+  if (h1(ci + seed) > share) return col;
+  vec2 at = 0.35 + 0.3 * vec2(h1(ci + seed + 3.1), h1(ci + seed + 7.3));
+  float rad = 0.15 + 0.07 * h1(ci + seed + 5.5);
+  vec3 fw = cross(uCamUp, uCamRight);
+  vec2 d = f - at;
+  vec2 dc = d - fw.xz / max(-fw.y, 0.25) * rad * 0.9;
+  vec2 ds = d + uLight.xz / max(uLight.y, 0.35) * rad * 0.9;
+  float crown = step(length(dc), rad);
+  col = mix(col, col * 0.64, step(length(ds), rad * 0.95) * (1.0 - crown));
+  vec3 leaf = vec3(0.25, 0.47, 0.2) * (0.88 + 0.28 * h1(ci + seed + 9.9));
+  float lit = dot(dc, normalize(uLight.xz + 1e-4)) / rad;
+  vec3 c = leaf * (lit > 0.3 ? 1.26 : (lit > -0.4 ? 1.0 : 0.74));
+  c = mix(c, leaf * 0.5, step(rad * 0.8, length(dc)) * step(lit, 0.35));
+  return mix(col, c * (0.5 + 0.5 * s), crown);
+}
+#endif
+vec3 carPaint(float r){
+  return r < 0.26 ? vec3(0.9, 0.9, 0.88) : (r < 0.46 ? vec3(0.13, 0.13, 0.16) : (r < 0.66 ? vec3(0.5, 0.52, 0.55) : (r < 0.78 ? vec3(0.62, 0.14, 0.11) : (r < 0.88 ? vec3(0.15, 0.27, 0.56) : (r < 0.95 ? vec3(0.86, 0.68, 0.16) : vec3(0.2, 0.42, 0.28))))));
+}
 void traffic(float u, float v, float lanes, float speed, float busy, inout vec3 col, inout float emit, inout float pen){
   float lane = u * lanes;
   float li = floor(lane), lf = fract(lane);
   float lanePx = 1.0 / max(fwidth(lane), 1e-4);                // pixels across one lane
   float laneWorld = worldPer(lane);                            // world units across one lane
   float way = li < lanes * 0.5 ? 1.0 : -1.0;
+#ifdef PIXEL
+  float per = 7.5;                                              // car slots per world unit
+  busy *= 0.6;
+#else
   float per = 4.2;                                              // car slots per world unit
+#endif
   float pace = speed * (0.75 + 0.5 * h1(vec2(li, 2.0)));
   float q = v * way * per - uTime * pace * per + h1(vec2(li, 7.0)) * 31.0;
   float ci = floor(q), cf = fract(q);
   float here = step(h1(vec2(ci, li * 3.1 + 1.0)), busy);
   float r = h1(vec2(ci * 1.7, li + 5.0));
   // by day: the car itself, once a lane is wide enough to hold one
+#ifdef PIXEL
+  // Pixel art: a car is a sprite a few pixels long, in one of a handful of paints, with a dark
+  // band of glass across it once it is long enough to show one.
+  float body = boxAA(vec2(cf, lf), vec2(0.2, 0.2), vec2(0.64, 0.8)) * clamp((lanePx - 1.5) / 1.0, 0.0, 1.0) * here;
+  vec3 paint = carPaint(r);
+  float carPx = 0.44 / max(fwidth(q), 1e-4);
+  float screen = boxAA(vec2(way > 0.0 ? cf : 0.84 - cf, lf), vec2(0.44, 0.2), vec2(0.53, 0.8)) * clamp((carPx - 4.5) / 2.0, 0.0, 1.0);
+  col = mix(col, mix(paint, paint * 0.4, screen) * (1.0 - 0.75 * uNight), body);
+#else
   float body = boxAA(vec2(cf, lf), vec2(0.18, 0.2), vec2(0.82, 0.8)) * clamp((lanePx - 2.2) / 2.0, 0.0, 1.0) * here;
   vec3 paint = r < 0.34 ? vec3(0.93, 0.93, 0.92) : (r < 0.56 ? vec3(0.16, 0.16, 0.19) : (r < 0.78 ? vec3(0.55, 0.57, 0.6) : (r < 0.87 ? vec3(0.58, 0.16, 0.13) : (r < 0.95 ? vec3(0.18, 0.3, 0.55) : vec3(0.86, 0.7, 0.2)))));
   col = mix(col, paint * (1.0 - 0.75 * uNight), body);
+#endif
   // at night: its lights. Seen from far off the pair is one point, white going one way and red the other.
   float far = 1.0 - clamp((lanePx - 2.5) / 3.0, 0.0, 1.0);
   // (d is in world units: along the road, and across the lane)
@@ -590,6 +654,9 @@ void main(){
         float dotm = lineAA(length(f3), 0.085) * step(0.95, r3) * fade(0.2);
         grass = mix(grass, r3 > 0.975 ? uFlowerA : uFlowerB, dotm);
         col = grass;
+#ifdef PIXEL
+        col = trees(col, vW.xz, 0.26, 0.3, 5.0, s);
+#endif
       } else {
         col *= 0.97 + 0.05 * n2(wall * 3.0);
       }
@@ -791,10 +858,16 @@ void main(){
         vec2 cid;
         float win = panes(wall, cell, lo, hi, cid);
         // by day: dark panes with a glint
+#ifdef PIXEL
+        // Pixel art: "windows as repeating grids of pixel tiles". Dark panes, each a touch different.
+        vec3 pane = shade(mix(uGlassDay * 0.82, base, 0.1), s) * (0.86 + 0.28 * h1(cid + idSeed));
+        col = mix(col, pane, win * 0.95);
+#else
         vec3 pane = shade(mix(uGlassDay, base, 0.3), s) * (0.9 + 0.2 * h1(cid + idSeed));
         float glint = smoothstep(0.03, 0.0, abs(fract((vW.x - vW.z) * 0.7 + vW.y * 0.9) - 0.4) - 0.07) * 0.3;
         pane = mix(pane, vec3(1.0), glint);
         col = mix(col, pane, win * 0.78);
+#endif
         // a faint line under each floor, once a floor is tall enough to carry one
         pen = lineAA(abs(fract(wall.y / cell.y) - 0.06), 0.03) * 0.12 * fade(cell.y * 0.5);
         if (uNight > 0.01) {
@@ -823,7 +896,15 @@ void main(){
         col = mix(col, col * 1.35 + 0.05, streak * 0.4 + sky);
         col *= 0.95 + 0.1 * h1(floor(g) + idSeed);
         // floor lines and mullions
+#ifdef PIXEL
+        // Pixel art: the wall is a grid of panes. A paler band at each floor, a mullion between panes,
+        // and here and there a pane a shade darker than its neighbours.
+        float fl = step(f.y, 0.2), mu = step(f.x, 0.13);
+        col = mix(col, col * 0.8, step(0.62, h1(floor(g) + idSeed + 3.0)) * show * 0.6);
+        col = mix(col, col * 1.3 + 0.045, max(fl, mu * 0.55) * show * 0.8);
+#else
         pen = max(lineAA(abs(f.y - 0.5) - 0.47, 0.03) * 0.3, lineAA(abs(f.x - 0.5) - 0.48, 0.02) * 0.16) * show;
+#endif
         if (uNight > 0.01) {
           vec4 r = rooms(wall, cell, 0.22 + 0.2 * h1(vId * 77.0), idSeed * 37.0, vec2(0.06, 0.1), vec2(0.94, 0.9));
           float on = r.a * vParams.x * 0.85;
@@ -924,7 +1005,13 @@ void main(){
         float centre = pat == 34 ? 1.0 - smoothstep(0.16, 0.16 + lw, mid) : (1.0 - smoothstep(0.1, 0.1 + lw, mid)) * smoothstep(0.03 - lw, 0.03, mid);
         // the edges
         float shoulder = 1.0 - smoothstep(0.05, 0.05 + lw, min(u, 1.0 - u) * lanes);
+#ifdef PIXEL
+        col = mix(col, shade(uPaint, s), clamp(between + shoulder * 0.8 * (pat == 34 ? 1.0 : 0.0), 0.0, 1.0) * marks * 0.85);
+        // A street has a pavement down its outer edge.
+        if (pat == 33) col = mix(col, shade(vec3(0.71, 0.69, 0.64), s), step(min(u, 1.0 - u) * lanes, 0.3) * clamp((lanePx - 1.5) / 1.5, 0.0, 1.0));
+#else
         col = mix(col, shade(uPaint, s), clamp(between + shoulder * 0.8, 0.0, 1.0) * marks * 0.85);
+#endif
         col = mix(col, shade(pat == 34 ? uPaint * 0.82 : uPaintYellow, s), centre * marks);
         if (uTraffic > 0.0) traffic(u, v, lanes, pat == 34 ? 0.5 : 0.19, uTraffic * (pat == 34 ? 0.5 : 0.4), col, emit, pen);
         // street lamps: pools of light down both sides at night
@@ -933,6 +1020,27 @@ void main(){
           float lampv = lightDot(vec2(lv / 1.1, (min(u, 1.0 - u) - 0.02) * worldPer(u)), 0.03);
           col = mix(col, uSodium, lampv * uNight);
           emit = max(emit, lampv * uNight * 0.7);
+        }
+      }
+    } else if (pat == 41) {
+      // ── street: a small street at its real width. Plain asphalt with a pavement down each side; a
+      //    centre line once it is wide enough to carry one; a car now and then; lamps at night.
+      hatchable = 0.3;
+      if (top) {
+        float u = vAux, v = vEdge;
+        col *= 0.96 + 0.07 * n2(vec2(v * 0.7, u * 3.0) + idSeed * 9.0);
+        float lanePx = 0.5 / max(fwidth(u), 1e-4);                  // pixels across one of its two lanes
+        float marks = clamp((lanePx - 3.0) / 3.0, 0.0, 1.0);
+        col = mix(col, shade(uPaintYellow, s), lineAA(abs(u - 0.5), 0.03) * step(0.5, fract(v * 5.0)) * marks * 0.8);
+        if (uTraffic > 0.0) traffic(u, v, 2.0, 0.11, uTraffic * 0.16, col, emit, pen);
+#ifdef PIXEL
+        col = mix(col, shade(vec3(0.71, 0.69, 0.64), s), step(min(u, 1.0 - u), 0.13) * clamp((lanePx - 1.5) / 1.5, 0.0, 1.0));
+#endif
+        if (uNight > 0.02) {
+          float lv = fract(v * 1.6) - 0.5;
+          float lampv = lightDot(vec2(lv / 1.6, (u - 0.07) * worldPer(u)), 0.022);
+          col = mix(col, uSodium, lampv * uNight);
+          emit = max(emit, lampv * uNight * 0.6);
         }
       }
     } else if (pat == 35 || pat == 36) {
@@ -999,6 +1107,90 @@ void main(){
         vec2 dw = fwidth(p) * 0.9 + 1e-5;
         float street = max(1.0 - smoothstep(sw, sw + dw.x, dist.x), 1.0 - smoothstep(sw, sw + dw.y, dist.y));
         float show = fade(sw * 2.0);
+#ifdef PIXEL
+        // Pixel art: the ground is laid in square tiles fifty metres a side, as a city game's is, and
+        // the builder says what each one is (LOT, mesh.ts): bare ground, a car park, back yards, paving.
+        float kind = floor(vAux * 8.0 + 0.5);
+        vec2 tg = p / 0.5; vec2 ti = floor(tg); vec2 tf = fract(tg);
+        float tr = h1(ti + 9.1);
+        float kerbs = clamp((0.5 * PX - 12.0) / 8.0, 0.0, 1.0);        // a tile's edge, once a tile is a dozen pixels
+        vec3 lampCol = uSodium;
+        float lamp = 0.0, glow = 0.0;
+        if (kind > 0.5 && kind < 1.5) {
+          // ── a car park: tarmac, double rows of stalls with an aisle between, and the cars in them
+          col = shade(vec3(0.475, 0.468, 0.455), s) * (0.97 + 0.06 * tr);
+          vec2 q = tr < 0.3 ? p.yx : p;
+          float rowv = q.y / 0.18, fv = fract(rowv);
+          float stall = q.x / 0.03;
+          float inRow = step(fv, 0.6);
+          vec2 cellId = vec2(floor(stall), floor(rowv) * 2.0 + step(0.3, fv));
+          vec2 cf = vec2(fract(stall), fv < 0.3 ? fv / 0.3 : (fv - 0.3) / 0.3);       // across and down one stall
+          float big = clamp((0.03 * PX - 1.1) / 0.9, 0.0, 1.0);     // a stall is a pixel wide
+          float fine = clamp((0.03 * PX - 3.0) / 2.0, 0.0, 1.0);    // ... three or four
+          // paint: the line between the two rows, and a tick between stalls
+          float paintM = max(step(abs(fv - 0.3), 0.012), step(cf.x, 0.1) * 0.8) * inRow * fine;
+          col = mix(col, shade(uPaint, s) * 0.9, paintM * 0.7);
+          float full = 0.3 + 0.55 * h1(ti + 2.7);                   // how full this one is
+          float car = step(0.14, cf.x) * step(cf.x, 0.86) * step(0.1, cf.y) * step(cf.y, 0.9) * inRow * step(h1(cellId + tr * 31.0), full);
+          vec3 carC = shade(carPaint(h1(cellId * 1.7 + 2.0)), s) * (1.0 - 0.7 * uNight);
+          carC = mix(carC, carC * 0.45, step(0.32, cf.y) * step(cf.y, 0.52) * fine);      // its glass
+          col = mix(col, carC, car * big);
+          // from far off, the grain of a full car park
+          col *= 1.0 + (h1(floor(p / 0.045) + 5.5) - 0.5) * 0.2 * (1.0 - big) * full;
+          // a planted island down one side of some tiles, and a tree in it now and then
+          float island = max(step(tf.x, 0.04) * step(h1(ti + 1.0), 0.55), step(tf.y, 0.04) * step(h1(ti + 2.0), 0.55));
+          col = mix(col, shade(vec3(0.66, 0.64, 0.59), s), island * kerbs);
+          col = trees(col, p, 0.25, 0.09, 3.0, s);
+          // lamps on masts, here and there
+          vec2 d = (fract(p / 0.25) - 0.5) * 0.25;
+          float mast = step(h1(floor(p / 0.25) + 7.0), 0.55);
+          lamp = lightDot(d, 0.02) * mast;
+          glow = (1.0 - smoothstep(0.02, 0.16, length(d))) * mast;
+          lampCol = mix(uSodium, uLampCool, step(0.5, tr));
+        } else if (kind > 1.5 && kind < 2.5) {
+          // ── back yards: gravel and dirt, a lawn at some houses, a pool at a few
+          vec2 yg = p / 0.17; vec2 yi = floor(yg); vec2 yf = fract(yg);
+          float yr = h1(yi + 1.9);
+          col = shade(vec3(0.8, 0.72, 0.56), s) * (0.96 + 0.08 * h1(yi + 6.1));
+          float close = fade(0.17);
+          vec2 lo = vec2(0.12 + 0.3 * h1(yi + 3.3), 0.12 + 0.3 * h1(yi + 7.7));
+          float lawn = boxAA(yf, lo, lo + vec2(0.34, 0.3)) * step(yr, 0.34);
+          col = mix(col, shade(vec3(0.42, 0.62, 0.3), s), mix(step(yr, 0.34) * 0.12, lawn, close));
+          float deck = boxAA(yf, lo - vec2(0.04), lo + vec2(0.32, 0.24)) * step(0.9, yr);
+          float swim = boxAA(yf, lo + vec2(0.02), lo + vec2(0.26, 0.18)) * step(0.9, yr);
+          col = mix(col, shade(vec3(0.83, 0.81, 0.76), s), deck * close);
+          col = mix(col, shade(uWater, s) * 1.08, swim * close);
+          col = mix(col, shade(uShrub, s), step(0.985, h1(floor(p / 0.02) + 3.0)) * close * 0.8);
+          col = trees(col, p + 0.05, 0.17, 0.36, 2.0, s);
+          float porch = step(h1(yi + 4.4), 0.45);
+          vec2 d = (yf - vec2(0.3 + 0.4 * h1(yi + 5.0), 0.3 + 0.4 * h1(yi + 8.0))) * 0.17;
+          lamp = lightDot(d, 0.012) * porch;
+          glow = (1.0 - smoothstep(0.01, 0.08, length(d))) * porch;
+          lampCol = uLamp;
+        } else if (kind > 2.5) {
+          // ── paving: a resort's own ground. Pale slabs, ruled.
+          col = shade(vec3(0.76, 0.73, 0.67), s) * (0.97 + 0.05 * tr);
+          vec2 sl = abs(fract(p / 0.125) - 0.5);
+          col = mix(col, col * 0.93, step(0.46, max(sl.x, sl.y)) * step(9.0, 0.125 * PX));
+          col = trees(col, p, 0.2, 0.2, 1.0, s);
+          vec2 d = (fract(p / 0.2) - 0.5) * 0.2;
+          lamp = lightDot(d, 0.018);
+          glow = 1.0 - smoothstep(0.02, 0.15, length(d));
+          lampCol = uLamp;
+        } else {
+          // ── bare ground: a vacant lot. Dirt, scuffed, a bush here and there.
+          col *= 0.97 + 0.06 * n2(p * 1.3 + 2.0);
+          col = mix(col, shade(uShrub, s), step(0.992, h1(floor(p / 0.025) + 8.0)) * fade(0.1) * 0.8);
+          col = trees(col, p, 0.3, 0.04, 4.0, s);
+        }
+        if (uNight > 0.02) {
+          float l = lamp * uNight * (0.7 + 0.3 * tr);
+          col = mix(col, lampCol, l);
+          emit = max(emit, l * 0.55);
+          keep = max(keep, glow * 0.34 * uNight);
+          col = mix(col, col * (0.7 + 0.5 * lampCol), glow * 0.34 * uNight);
+        }
+#else
         col = mix(col, col * vec3(0.9, 0.9, 0.93), street * (0.35 + 0.5 * show));
         pen = max(band(dist.x - sw, 0.006), band(dist.y - sw, 0.006)) * 0.2 * show;
         if (uNight > 0.02) {
@@ -1014,6 +1206,7 @@ void main(){
           keep = max(keep, pool * 0.34 * uNight);
           col = mix(col, col * (0.7 + 0.5 * uSodium), pool * 0.34 * uNight);
         }
+#endif
         // The town has no ruled border: over the first stretch inside its edge (the builder passes how
         // far inside a point is in edge) the desert comes in, along a line that wanders.
         if (vEdge < 3.3) {
@@ -1030,6 +1223,46 @@ void main(){
       }
     } else if (pat == 39) {
       // ── roofing: a flat commercial roof. Air handlers, a seam or two.
+#ifdef PIXEL
+      if (top) {
+        // Pixel art: what stands on a flat roof in every city game. Air handlers: pale boxes, each with
+        // its near sides and a shadow, the larger ones with a fan. They are painted, not built: a box
+        // stands up from the roof by sliding its top along the way the camera looks.
+        // (weathered: broad patches a tone apart, which the dither turns into the grain of an old roof)
+        col *= 0.93 + 0.1 * n2(vW.xz * 1.4 + idSeed * 7.0);
+        const float CS = 0.3;
+        vec2 gq = vW.xz / CS; vec2 c = floor(gq); vec2 f = fract(gq);
+        float r = h1(c + idSeed * 3.0);
+        float showU = step(11.0, CS * PX);
+        if (r > 0.56 && showU > 0.0) {
+          vec3 fw = cross(uCamUp, uCamRight);                        // the way the camera looks
+          vec2 rise = fw.xz / max(-fw.y, 0.25);                      // where a point one unit up is seen, over the roof
+          vec2 size = vec2(0.2 + 0.24 * h1(c + 4.1), 0.18 + 0.2 * h1(c + 6.7));
+          vec2 lo = vec2(0.22) + 0.14 * vec2(h1(c + 1.3), h1(c + 2.9));
+          vec2 hi = lo + size;
+          float tallU = 0.016 + 0.02 * h1(c + 8.3);
+          vec2 lift = rise * tallU / CS;
+          float topF = boxAA(f - lift, lo, hi);
+          float body = max(topF, max(boxAA(f, lo, hi), boxAA(f - lift * 0.5, lo, hi)));
+          vec2 thrownBy = -uLight.xz / max(uLight.y, 0.3) * tallU / CS;
+          float shadow = max(boxAA(f - thrownBy, lo, hi), boxAA(f - thrownBy * 0.5, lo, hi)) * (1.0 - body);
+          col = mix(col, col * 0.68, shadow * showU);
+          // (the roof's own colour, brought toward a pale grey: a unit on a dark roof is not a white speck)
+          vec3 unitCol = mix(base, r > 0.85 ? vec3(0.82, 0.83, 0.84) : (r > 0.7 ? vec3(0.62, 0.62, 0.61) : vec3(0.74, 0.72, 0.68)), 0.5);
+          // which of its two near sides: the one past the top's edge across, or along
+          vec2 over = f - lift;
+          bool across = over.x < lo.x || over.x > hi.x;
+          float sideTone = toneOf(across ? vec3(-sign(fw.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(fw.z)));
+          col = mix(col, shade(unitCol, sideTone) * 0.9, (body - topF) * showU);
+          vec3 topC = shade(unitCol, s);
+          vec2 mid = (over - (lo + hi) * 0.5) / size;
+          topC = mix(topC, topC * 0.6, step(length(mid), 0.3) * step(0.78, r) * step(18.0, CS * PX));
+          col = mix(col, topC, topF * showU);
+        }
+      } else if (side) {
+        col *= 0.98 + 0.04 * n2(wall * 1.3);
+      }
+#else
       if (top) {
         vec2 p = vW.xz * 4.2; vec2 c = floor(p); vec2 f = fract(p);
         float r = h1(c + idSeed * 3.0);
@@ -1044,6 +1277,7 @@ void main(){
       } else if (side) {
         col *= 0.98 + 0.04 * n2(wall * 1.3);
       }
+#endif
     } else if (pat == 40) {
       // ── facade: a low commercial wall. A band of shopfront at its foot, lit at night; plain above.
       //    With edge 1 it is a row of houses: small windows, and at night a lamp on in about half of them.
@@ -1078,7 +1312,14 @@ void main(){
     vec2 hd = vec2(cos(ang), sin(ang));
     float depth = s > 0.95 ? 0.22 : (s > 0.85 ? 0.5 : (s > 0.75 ? 0.8 : 1.0));
     // Grounding: a cooler, darker tone, and the pencil pressed harder there.
+#ifdef PIXEL
+    float gnd = grounding(n) * uGround;      // a shadow falls on whatever is under it: a street as well as a lawn
+#else
     float gnd = hatchable > 0.2 ? grounding(n) * uGround : 0.0;
+#endif
+#ifdef PIXEL
+    col *= mix(vec3(1.0), vec3(0.56, 0.58, 0.72), gnd * (1.0 - emit));
+#else
     col *= mix(vec3(1.0), vec3(0.76, 0.77, 0.9), gnd * (1.0 - emit));
     depth = max(depth, gnd * 1.15);
     float amount = hatchLayer(hp, hd, 0.0) * depth;
@@ -1087,6 +1328,7 @@ void main(){
       amount = max(amount, hatchLayer(hp / 1.3, vec2(-hd.y, hd.x), 9.0) * 0.6);
     }
     col *= 1.0 - uHatch * hatchable * amount * 0.17 * (1.0 - emit);
+#endif
     col = mix(col, uInk, clamp(pen * uPencil, 0.0, 1.0) * (1.0 - emit));
   }
 

@@ -1,6 +1,6 @@
 // Walks the real page through its states (the time control, the list of places, a place chosen, the
 // tour's next step, About, an aircraft chosen) and photographs each. For looking the interface over
-// after a change:   node tools/ui-shots.mjs <dir> [--mobile] ['?t=20.3&intro=0&air=sim&pr=1']
+// after a change:   node tools/ui-shots.mjs <dir> [--mobile] ['?t=20.3&intro=0&air=sim']
 import { createServer } from 'vite';
 import { createRequire } from 'node:module';
 
@@ -19,7 +19,7 @@ function playwright() {
 const { chromium } = playwright();
 const out = process.argv[2];
 const mobile = process.argv.includes('--mobile');
-const query = process.argv.find((a) => a.startsWith('?')) ?? '?t=20.3&intro=0&air=sim&pr=1';
+const query = process.argv.find((a) => a.startsWith('?')) ?? '?t=20.3&intro=0&air=sim';
 const server = await createServer({ logLevel: 'error', server: { port: 0, host: '127.0.0.1' } });
 await server.listen();
 const base = server.resolvedUrls.local[0];

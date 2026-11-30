@@ -1,14 +1,16 @@
 # Mini Las Vegas
 
 A living diorama of Las Vegas for the **World Affairs Council of Las Vegas** ([waclv.org](https://www.waclv.org/)):
-the real city, drawn in ink and colored pencil, lit by the real sky over Las Vegas right now, with the
-aircraft that are really in its sky.
+the real city as isometric pixel art, in the manner of the city-building games of the late 1990s and of
+[Isometric NYC](https://github.com/cannoneyed/isometric-nyc), lit by the real sky over Las Vegas right now,
+with the aircraft that are really in its sky.
 
 ![The table at night](docs/night.jpg)
 
 It is a finished model to look at, like one in a museum. Nothing can be built, moved or removed. A visitor can:
 
-- **move over it**: drag to slide, scroll or pinch to zoom, right-drag or twist two fingers to turn;
+- **move over it**: drag to slide, scroll or pinch to zoom, and turn it a quarter turn at a time (`Q` `E`,
+  the compass button, a right-drag or a two-finger twist) to see it from each of its four corners;
 - **choose any of 46 places** (landmarks, districts, the airport, the mountains) and read a short panel
   about it: what it is, things worth knowing, and how it ties Las Vegas to the rest of the world;
 - **watch it keep Las Vegas time**: the sun, shadows, sky, moon, neon, windows and street lights follow
@@ -20,6 +22,8 @@ It is a finished model to look at, like one in a museum. Nothing can be built, m
 | By day | A place chosen |
 | --- | --- |
 | ![Day](docs/day.jpg) | ![Panel](docs/panel.jpg) |
+
+![Up close: the LINQ and the High Roller](docs/close.jpg)
 
 > **Strictly non-commercial and educational.** No advertising, nothing for sale, no tracking. The exhibit
 > is not affiliated with or endorsed by any of the places it shows. See [CREDITS.md](CREDITS.md) for
@@ -51,10 +55,36 @@ There is no server side.
 | `?intro=0` | no opening glide |
 | `?labels=0` | start with the names on the map off |
 | `?kiosk=1` | an unattended screen: no links that lead away; after two idle minutes it closes its panels and returns to the opening view |
-| `?q=2`, `?pr=1.5` | a fixed quality level, or a fixed pixel ratio (otherwise the page adapts to the device) |
+| `?px=3` | how many screen (CSS) pixels one pixel of the drawing is across: 1 to 3 by the screen's width unless said |
+| `?pr=1.5` | no pixel art: the same page drawn smooth at that pixel ratio, for comparison |
 
-Keys: arrows slide, `+` `−` zoom, `Q` `E` turn, `PageUp` `PageDown` tilt, `Home` the opening view,
-`N` north up, `P` places, `T` time, `L` names, `,` `.` previous and next place, `Esc` close.
+Keys: arrows slide, `+` `−` zoom, `Q` `E` turn a quarter turn, `Home` the opening view, `N` the opening
+bearing, `P` places, `T` time, `L` names, `,` `.` previous and next place, `Esc` close.
+
+## The look
+
+The page is drawn the way Isometric NYC describes its own: *isometric pixel art in the style of SimCity
+3000*. Concretely (`src/engine/look.ts` has the dials):
+
+- **A fixed isometric view.** The camera looks down at 45° from one of the four corners, never from
+  between them, and has no perspective.
+- **Real pixels.** The whole picture is drawn at a fraction of the screen's size (about 700 pixels across)
+  and shown enlarged with no smoothing. The camera moves in whole pixels, so nothing shimmers.
+- **A hard outline one pixel wide** round everything that stands in front of something else and in every
+  inner corner; and **a pale line round the top of every roof**, as that style of drawing has.
+- **A reduced palette and an ordered (Bayer) dither.** Each color is one of a few levels; broad plain
+  surfaces show the dither between two of them, details are solid. There are no smooth gradients.
+- **Windows as grids of pixel tiles, cars as tiny sprites**, air handlers on the flat roofs, trees as
+  round crowns with a shadow: all painted by the surface shader (`src/engine/shaders/surface.ts`), each at
+  a real size, so they appear as you come closer.
+- **Hard shadows** that fall where the sun over Las Vegas really is, and a night that is the same picture
+  with its lamps lit.
+
+It is not a copy, and cannot be an exact one. Isometric NYC's picture was generated tile by tile by an
+image model from 3D renders, then kept as a finished image: every building has hand-finished-looking
+detail (cornices, water tanks, brickwork) that no outline-and-height model contains. This page draws live,
+from the map, frame by frame: it gives up that detail and gets the hour of the day, moving traffic
+and live aircraft in return. No code or imagery from Isometric NYC is used.
 
 ## What the table is made of
 
@@ -85,11 +115,18 @@ with none of them.
 **A landmark is a piece of ground** (`src/vegas/sites.ts`): the model's buildings standing on it light up
 together and open the same panel.
 
+**The streets and the ground are real too.** The freeways and main streets are drawn wider than life so
+they can be read; some 1,800 smaller streets are drawn at their true width. Between them the ground is laid
+in square tiles 50 m a side, each drawn as what stands on it (`lotKinds` in `src/vegas/terrain.ts`): paving
+on a resort's own ground, a car park under and beside every other large building, back yards with a lawn
+or a pool where the houses are, bare desert lots where there is nothing.
+
 **Everything is where it really is.** One unit is 100 m; `src/vegas/geo.ts` is the one projection that
 streets, runways, buildings and live aircraft all go through. Heights are 1.29 times the map's scale (the
 city model's own proportion). The mountains, 10 to 30 miles off in life, are drawn in to the rim.
 
-To refresh the map from OpenStreetMap, see the head of `tools/geodata.mjs` (it lists the Overpass queries);
+To refresh the map from OpenStreetMap, see the head of `tools/geodata.mjs` (it lists the Overpass queries,
+the smaller streets among them);
 to re-read the city model, `node tools/citymodel.mjs <path to the .obj>`.
 
 ## The sky
@@ -141,7 +178,7 @@ src/sky/              Las Vegas time, the sun and moon, and what each hour looks
 src/air/              aircraft: the feed, tracks, the far sky's projection, the stand-in pattern, the models
 src/vegas/            the table: projection, ground, streets, airport, buildings, landmarks, the seven shapes
 src/vegas/data/       the city model and the map, as data (generated; do not edit by hand)
-src/engine/           the renderer, adapted from littlecity.io: the ink and pencil, night, bloom, camera
+src/engine/           the renderer, adapted from littlecity.io: surfaces, outlines, the pixel-art page, night, bloom, camera
 src/dev/, preview.html  a workbench for looking at one place or one hour (not part of the built site)
 tools/                the data tools, a headless photographer (shots.mjs, ui-shots.mjs), the relay
 docs/SOURCES.md       where the facts in the panels come from
@@ -163,16 +200,20 @@ and motto are quoted from waclv.org. No logo file is included: to add the Counci
   under construction, are not drawn.
 - The facts in the panels were checked against public sources in November 2026 (`docs/SOURCES.md`). Figures
   such as visitor counts go out of date; a few claims that could not be confirmed were reworded or removed.
-- It was developed and photographed on a machine with no graphics card. The renderer adapts its sharpness to
-  the device (`src/engine/quality.ts`), but performance on real phones and on Windows (Direct3D) has not been
-  measured: the table is about 800,000 triangles. Please try it on the devices you mean to show it on.
+- It was developed and photographed on a machine with no graphics card. Pixel art is light to draw (the
+  picture is a quarter to a ninth of the screen's pixels), but performance on real phones and on Windows
+  (Direct3D) has not been measured: the table is about 800,000 triangles. Please try it on the devices you
+  mean to show it on.
+- The art style follows Isometric NYC as closely as a picture drawn live can (see "The look"); it is not,
+  and cannot be, identical to its generated tiles.
 
 ## Credits and license
 
-The rendering system, the ink-and-pencil drawing style and the feel of the camera are adapted from
-[littlecity.io](https://github.com/yaoderek/littlecity.io) by **Derek Yao** and contributors (MIT). The idea
-of presenting a whole real city from map data as one drawing owes much to
-[Isometric NYC](https://github.com/cannoneyed/isometric-nyc) by **Andy Coenen** (MIT). Live aircraft are from
+The rendering system and the feel of the camera are adapted from
+[littlecity.io](https://github.com/yaoderek/littlecity.io) by **Derek Yao** and contributors (MIT). The art
+style, and the idea of presenting a whole real city from map data as one piece of isometric pixel art,
+follow [Isometric NYC](https://github.com/cannoneyed/isometric-nyc) by **Andy Coenen** (MIT); no code or
+imagery from it is included. Live aircraft are from
 **The OpenSky Network**. Map data is © **OpenStreetMap** contributors (ODbL). Full credits, citations and
 terms: [CREDITS.md](CREDITS.md).
 

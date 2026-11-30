@@ -6,7 +6,8 @@
 //   ?labels=0      start with the map's lettering off
 //   ?kiosk=1       an unattended screen: no links that lead away, and after two idle minutes the
 //                  exhibit closes its panels and goes back to its opening view
-//   ?q=2  ?pr=1.5  a fixed quality level; a fixed pixel ratio (otherwise the page chooses by how fast frames come)
+//   ?px=3          how many CSS pixels one pixel of the drawing is across (2 unless said; 1 is fine, 4 is chunky)
+//   ?pr=1.5        no pixel art: the page drawn smooth at that pixel ratio (for comparison)
 //   #bellagio      open with that place chosen
 //
 // At build time, VITE_AIR_URL may name a relay to ask for aircraft instead of the OpenSky Network
@@ -30,6 +31,8 @@ export const CONFIG = {
   kiosk: query.get('kiosk') === '1',
   quality: number('q'),
   pixelRatio: number('pr'),
+  /** The size of one pixel of the drawing in CSS pixels, if the address says. */
+  pixel: number('px'),
   /** For photographs of the page: the page's own running time stands still at this many seconds. */
   still: number('still'),
   /** For photographs: a camera given outright (degrees, degrees, world units across, world x and z). */
@@ -40,7 +43,5 @@ export const CONFIG = {
 
 /** Seconds without a touch before an unattended exhibit (kiosk) puts itself back as it was. */
 export const KIOSK_RESET = 120;
-/** Seconds without a touch before the camera begins to drift, and how far it sways either way (degrees). */
-export const DRIFT = { after: 25, sway: 7, period: 90 } as const;
 /** Seconds after the time control was last touched before a look at another hour returns to now. */
 export const PREVIEW_RETURN = 150;

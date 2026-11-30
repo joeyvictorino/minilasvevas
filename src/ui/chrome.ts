@@ -13,8 +13,8 @@ export interface ChromeHandlers {
   zoom(factor: number): void;
   /** Back to the opening view. */
   home(): void;
-  /** Turn the map so that north is up. */
-  north(): void;
+  /** Turn the view a quarter turn. */
+  turn(): void;
   /** What the aircraft plate opens: the part of About that explains the aircraft. */
   aircraft(): void;
 }
@@ -68,7 +68,7 @@ export function createChrome(root: HTMLElement, on: ChromeHandlers, opts: { kios
     { class: 'tools card', attrs: { role: 'group', 'aria-label': 'View' } },
     h('button', { class: 'icon-btn', attrs: { type: 'button', 'aria-label': 'Closer', title: 'Closer (+)' }, on: { click: () => on.zoom(1.5) } }, icon('plus', 18)),
     h('button', { class: 'icon-btn', attrs: { type: 'button', 'aria-label': 'Farther', title: 'Farther (−)' }, on: { click: () => on.zoom(1 / 1.5) } }, icon('minus', 18)),
-    h('button', { class: 'icon-btn compass', attrs: { type: 'button', 'aria-label': 'North up', title: 'North up (N)' }, on: { click: () => on.north() } }, needle),
+    h('button', { class: 'icon-btn compass', attrs: { type: 'button', 'aria-label': 'Turn the view a quarter turn', title: 'Turn the view (Q, E). The needle points north.' }, on: { click: () => on.turn() } }, needle),
     h('button', { class: 'icon-btn', attrs: { type: 'button', 'aria-label': 'The opening view', title: 'The opening view (Home)' }, on: { click: () => on.home() } }, icon('home', 18)),
   );
 
@@ -81,7 +81,7 @@ export function createChrome(root: HTMLElement, on: ChromeHandlers, opts: { kios
   // ── how to move
   const hint = h('p', {
     class: 'hint',
-    text: opts.touch ? 'Drag to move · pinch to zoom · twist two fingers to turn · tap a place' : 'Drag to move · scroll to zoom · right-drag to turn · click a place',
+    text: opts.touch ? 'Drag to move · pinch to zoom · twist to turn · tap a place' : 'Drag to move · scroll to zoom · Q and E to turn · click a place',
   });
 
   const tip = h('div', { class: 'tooltip card', attrs: { role: 'status', hidden: true } }, h('strong'), h('span'));

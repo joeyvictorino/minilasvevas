@@ -5,7 +5,7 @@ export const SITE = {
   title: 'Mini Las Vegas',
   subtitle: 'A living diorama',
   /** Shown while the table is being drawn. */
-  blurb: 'Las Vegas in ink and colored pencil, lit by the real sky over the city right now.',
+  blurb: 'Las Vegas as isometric pixel art, lit by the real sky over the city right now.',
   version: '1.0',
   checked: 'November 2026',
 } as const;
@@ -31,8 +31,8 @@ export const ABOUT: AboutSection[] = [
     id: 'what',
     title: 'What you are looking at',
     paragraphs: [
-      'Mini Las Vegas is a model of the Las Vegas Valley, drawn in ink and colored pencil, made for the World Affairs Council of Las Vegas to introduce the city to visitors from around the world, and to show it afresh to the people who live here.',
-      'It is laid out on the real map. One unit of the table is 100 meters of ground, and every street, runway and building stands where it really is: some 28,000 buildings, each raised from its true outline. The Strip corridor is a 3D city model supplied by the Council; beyond its edges, and where the city has changed since it was made, the table continues from today’s OpenStreetMap. Heights are drawn about 1.3 times taller than the map’s scale, as the city model has them. A few famous shapes that an outline cannot give (the pyramid, the Sphere, the great wheel) are drawn as they are, and the Welcome sign is drawn much larger than life so that it can be read. The mountains, which in life stand 10 to 30 miles away, are drawn in to the rim.',
+      'Mini Las Vegas is a model of the Las Vegas Valley, drawn as isometric pixel art in the manner of the city-building games of the late 1990s, made for the World Affairs Council of Las Vegas to introduce the city to visitors from around the world, and to show it afresh to the people who live here.',
+      'It is laid out on the real map. One unit of the table is 100 meters of ground, and every street, runway and building stands where it really is: some 28,000 buildings, each raised from its true outline, along the city’s real streets. The Strip corridor is a 3D city model supplied by the Council; beyond its edges, and where the city has changed since it was made, the table continues from today’s OpenStreetMap. Heights are drawn about 1.3 times taller than the map’s scale, as the city model has them. A few famous shapes that an outline cannot give (the pyramid, the Sphere, the great wheel) are drawn as they are, and the Welcome sign is drawn much larger than life so that it can be read. The mountains, which in life stand 10 to 30 miles away, are drawn in to the rim.',
       'Nothing here can be built, moved or removed. Like a museum model, it is there to be looked at: drag to move across it, scroll or pinch to come closer, and choose any landmark to read about it.',
     ],
   },
@@ -81,13 +81,13 @@ export const CREDITS: Credit[] = [
     what: 'littlecity.io',
     who: 'Derek Yao and contributors',
     url: 'https://github.com/yaoderek/littlecity.io',
-    note: 'The rendering system, the hand-drawn ink-and-pencil style and the feel of the camera are adapted from littlecity.io (MIT License). This exhibit would not look the way it does without it.',
+    note: 'The rendering system and the feel of the camera are adapted from littlecity.io (MIT License). This exhibit would not work the way it does without it.',
   },
   {
     what: 'Isometric NYC',
     who: 'Andy Coenen',
     url: 'https://github.com/cannoneyed/isometric-nyc',
-    note: 'An inspiration for presenting a whole real city, laid out from map data, as one continuous drawing (MIT License). No code or imagery from it is included.',
+    note: 'The art style follows Isometric NYC: a whole real city, laid out from map data, shown as one continuous piece of isometric pixel art (MIT License). No code or imagery from it is included; this page draws its own, live.',
   },
   {
     what: 'The OpenSky Network',

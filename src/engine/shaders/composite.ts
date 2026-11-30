@@ -142,6 +142,11 @@ uniform float uBloom;      // how strongly what shines spreads over the page
 uniform float uMoon;       // the moon's age: 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter
 uniform float uMoonUp;     // 0 to 1: whether it is drawn at all
 uniform float uVignette;
+uniform float uLevels;     // pixel art: how many levels of each colour the page is reduced to
+uniform float uDither;     // ... and how strongly an ordered dither stands in for the shades between
+uniform float uOutline;    // ... and how much of the colour under an outline is left
+uniform float uRim;        // ... how pale the line round the top of a roof is
+uniform vec3 uUpView;      // straight up, as the camera sees it
 
 ${NOISE}
 ${COLOR}
@@ -253,16 +258,87 @@ float edge(vec2 uv, float thick){
 #endif
 }
 
+#ifdef PIXEL
+// Pixel art (after Isometric NYC: "every object must have a sharp, jagged, non-anti-aliased pixel
+// outline"). One sample a pixel and no smoothing, and every line a single pixel wide.
+//
+//   x  the dark line: where one thing is in front of another, on the nearer of the two; at a seam
+//      between two materials; and in an inner corner (the foot of a wall), where the depth bends inward.
+//   y  the pale line: round the top of every roof, just inside its outline. An outer corner (where
+//      the depth bends outward: a roof's edge above its own wall) gets no dark line at all.
+const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+vec2 edgePixel(vec2 uv){
+  ivec2 size = textureSize(tDepth, 0);
+  ivec2 c = clamp(ivec2(floor(uv * vec2(size))), ivec2(2), size - 3);
+  vec4 s0 = texelFetch(tId, c, 0);
+  vec4 sa = texelFetch(tId, c + ivec2(1, 0), 0), sb = texelFetch(tId, c - ivec2(1, 0), 0);
+  vec4 sc = texelFetch(tId, c + ivec2(0, 1), 0), sd = texelFetch(tId, c - ivec2(0, 1), 0);
+  float soft = min(softId(s0), min(min(softId(sa), softId(sb)), min(softId(sc), softId(sd))));
+  float quiet = max(quietId(s0), max(max(quietId(sa), quietId(sb)), max(quietId(sc), quietId(sd))));
+  float eId = max(step(0.5 / 255.0, abs(sa.z - s0.z) + abs(sa.w - s0.w)), step(0.5 / 255.0, abs(sc.z - s0.z) + abs(sc.w - s0.w)));
+  vec3 n0 = decN(s0), na = decN(sa), nb = decN(sb), nc = decN(sc), nd = decN(sd);
+  float dm = texelFetch(tDepth, c, 0).x;
+  float da = texelFetch(tDepth, c + ivec2(1, 0), 0).x, db = texelFetch(tDepth, c - ivec2(1, 0), 0).x;
+  float dc = texelFetch(tDepth, c + ivec2(0, 1), 0).x, dd = texelFetch(tDepth, c - ivec2(0, 1), 0).x;
+  // The second difference of depth is nothing on any flat surface however steeply it is seen. What
+  // counts as a jump grows with the size of a pixel on the ground, so a kink between a roof and its
+  // wall seen from far off is not taken for one.
+  float limit = max(uDepthT, 2.4 / max(uCss * uPR, 1e-3)) / uDepthRange;
+  // Along each axis: is there a jump, and is this pixel on the near side of it? (The jump is on the
+  // side whose step in depth is the larger; this pixel is the nearer one if that neighbour is farther.)
+  float fx = da - dm, bx = dm - db, fy = dc - dm, by = dm - dd;
+  float kx = fx - bx, ky = fy - by;
+  float jx = step(limit, abs(kx)), jy = step(limit, abs(ky));
+  float nx = abs(fx) > abs(bx) ? step(0.0, fx) : step(bx, 0.0);
+  float ny = abs(fy) > abs(by) ? step(0.0, fy) : step(by, 0.0);
+  float drawn = step(0.5 / 255.0, s0.z + s0.w);
+  float apart = max(jx, jy);
+  float outline = max(jx * nx, jy * ny) * drawn;
+  // A crease is a turn of the surface with no jump. Seen from outside, a solid's depth bends upward
+  // across an outer corner and downward across an inner one, whichever way the corner runs.
+  float tx = 1.0 - step(0.86, dot(n0, na)), ty = 1.0 - step(0.86, dot(n0, nc));
+  float inner = max(tx * (1.0 - jx) * step(kx, 0.0), ty * (1.0 - jy) * step(ky, 0.0));
+  float dark = max(outline * uWeights.x, (1.0 - apart) * max(eId * uWeights.y, inner * uWeights.z));
+
+  // The pale line. This pixel is a roof's (it faces straight up), and either the wall under that
+  // roof begins at the next pixel, or the next pixel is the roof's dark outline.
+  float up0 = step(0.9, dot(n0, uUpView));
+  float wa = 1.0 - step(0.6, dot(na, uUpView)), wb = 1.0 - step(0.6, dot(nb, uUpView));
+  float wc = 1.0 - step(0.6, dot(nc, uUpView)), wd = 1.0 - step(0.6, dot(nd, uUpView));
+  float da2 = texelFetch(tDepth, c + ivec2(2, 0), 0).x, db2 = texelFetch(tDepth, c - ivec2(2, 0), 0).x;
+  float dc2 = texelFetch(tDepth, c + ivec2(0, 2), 0).x, dd2 = texelFetch(tDepth, c - ivec2(0, 2), 0).x;
+  // (Only where the roof runs on for two pixels more the other way: a roof three pixels wide is not
+  // all rim.)
+  float ra = (1.0 - wa) * step(abs(da2 - 2.0 * da + dm), limit * 0.5), rb = (1.0 - wb) * step(abs(db2 - 2.0 * db + dm), limit * 0.5);
+  float rc = (1.0 - wc) * step(abs(dc2 - 2.0 * dc + dm), limit * 0.5), rd = (1.0 - wd) * step(abs(dd2 - 2.0 * dd + dm), limit * 0.5);
+  float brow = max(max(wa * rb, wb * ra) * (1.0 - jx) * step(0.0, kx), max(wc * rd, wd * rc) * (1.0 - jy) * step(0.0, ky));
+  // (The neighbour is an outline pixel if the jump lies beyond it and it is on the near side.)
+  float oa = step(limit, (da2 - da) - fx) * (1.0 - wa), ob = step(limit, (db2 - db) + bx) * (1.0 - wb);
+  float oc = step(limit, (dc2 - dc) - fy) * (1.0 - wc), od = step(limit, (dd2 - dd) + by) * (1.0 - wd);
+  float inside = max(max(oa * rb, ob * ra), max(oc * rd, od * rc));
+  // Only once a roof is a few pixels across: from far off a rim round every house is so much grit.
+  float near = step(26.0, uCss * uPR);
+  float pale = up0 * drawn * (1.0 - outline) * max(brow, inside) * near * (1.0 - eId * (1.0 - apart));
+  return vec2(dark * mix(1.0, uSoft, soft), pale) * (1.0 - quiet);
+}
+#endif
+
 void main(){
   vec2 fc = gl_FragCoord.xy / uPR;     // CSS pixels, so grain and wobble do not depend on the pixel ratio
   float steady = min(uWobble, 1.0);
 
+#ifdef PIXEL
+  vec4 pen = vec4(0.0, 0.0, 0.5, 0.5);
+  vec2 lines = edgePixel(vUv);
+  float e = lines.x;
+#else
   vec4 pen = penAt(vUv);
 #ifndef INK_TEX
   float weight = mix(1.0, 0.72 + 0.56 * pen.z, steady);
   float e = edge(vUv + pen.xy * uWobble * uPR / uOut, uThick * weight);
 #else
   float e = texture(tInk, vUv).r;
+#endif
 #endif
 
 #if defined(INK_ONLY)
@@ -339,7 +415,16 @@ void main(){
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);
   // A light is not swallowed by its own outline.
   dens *= 1.0 - shine * 0.55;
+#ifdef PIXEL
+  // An outline is the colour under it, much darkened: a tan wall has a brown edge, a tree a deep green one.
+  g = mix(g, mix(g * uOutline, uInk, 0.18), clamp(e, 0.0, 1.0) * dens);
+  // ... and the rim of a roof is the roof's own colour, much lightened: a coping, a parapet's top.
+  g = mix(g, mix(g, vec3(dot(uTint, vec3(0.3333))), 0.5) * 1.12 + 0.04, clamp(lines.y, 0.0, 1.0) * uRim * (1.0 - shine));
+  // A line is one flat colour of the palette along its whole length: no dither breaks it into dots.
+  float lined = step(0.3, max(e * dens, lines.y * uRim));
+#else
   g = mix(g, uInk, clamp(e * 1.15, 0.0, 1.0) * dens);
+#endif
 
   // Everything that shines spreads over the page: laid on as light is, never darkening.
   if (uBloom > 0.0) {
@@ -360,6 +445,22 @@ void main(){
   // The corners of the page fall away a little at night, as the eye's do.
   vec2 vq = (vUv - 0.5) * vec2(1.1, 1.0);
   g *= 1.0 - uVignette * smoothstep(0.35, 0.95, length(vq));
+#ifdef PIXEL
+  // An indexed palette, as on the screens of the late nineties: each colour is one of a few levels,
+  // and a Bayer pattern stands in for every shade between two of them. No smooth gradients anywhere.
+  // The dither is for broad plain things (a roof, a road, a wall, the glow round a lamp). A detail is
+  // drawn solid: where a pixel is unlike its neighbours (a window, a car, a parapet) it takes the
+  // nearest colour of the palette outright.
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  ivec2 top = textureSize(tColor, 0) - 1;
+  vec3 qa = abs(c0.rgb - texelFetch(tColor, min(ip + ivec2(1, 0), top), 0).rgb), qb = abs(c0.rgb - texelFetch(tColor, max(ip - ivec2(1, 0), ivec2(0)), 0).rgb);
+  vec3 qc = abs(c0.rgb - texelFetch(tColor, min(ip + ivec2(0, 1), top), 0).rgb), qd = abs(c0.rgb - texelFetch(tColor, max(ip - ivec2(0, 1), ivec2(0)), 0).rgb);
+  vec3 unlike = max(max(qa, qb), max(qc, qd));
+  float plain = 1.0 - smoothstep(0.035, 0.09, max(unlike.r, max(unlike.g, unlike.b)));
+  ivec2 bp = ip & 3;
+  float bayer = (float(BAYER[bp.y * 4 + bp.x]) + 0.5) / 16.0 - 0.5;
+  g = floor(clamp(g, 0.0, 1.0) * uLevels + 0.5 + bayer * uDither * (1.0 - lined) * plain) / uLevels;
+#endif
   oColor = vec4(g, 1.0);
 #endif
 }

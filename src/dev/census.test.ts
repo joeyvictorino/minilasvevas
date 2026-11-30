@@ -37,6 +37,14 @@ describe('the table', () => {
     expect(PLACED_SITES.length).toBe(38);
   });
 
+  it('leaves no face without a colour', () => {
+    // (No colour of the palette is pure white: a face that is, was given none. A roof picked by a
+    // negative index once was, on every other building.)
+    let bare = 0;
+    for (const m of buildCityTiles().values()) for (let i = 0; i < m.color.length; i += 3) if (m.color[i] === 255 && m.color[i + 1] === 255 && m.color[i + 2] === 255) bare++;
+    expect(bare).toBe(0);
+  });
+
   it('stays within a budget of triangles', () => {
     const occ = createOccupancy();
     const rows: [string, number][] = [

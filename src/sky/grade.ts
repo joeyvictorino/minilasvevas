@@ -66,20 +66,20 @@ interface Key {
  */
 export const GRADE: Record<'day' | 'gold' | 'dusk' | 'blue' | 'night' | 'dawnBlue' | 'dawn' | 'morning', Key> = {
   day: {
-    tint: rgb('#ffffff'), shade: rgb('#ffffff'), lift: rgb('#000000'), ink: rgb('#3a2f2a'),
-    chroma: 1, contrast: 1, sat: 1, water: 1, cast: 0.55,
+    tint: rgb('#ffffff'), shade: rgb('#dadcee'), lift: rgb('#000000'), ink: rgb('#1e1a1c'),
+    chroma: 1.06, contrast: 1.06, sat: 1.04, water: 1, cast: 0.86,
     skyTop: rgb('#cfe4f3'), skyLow: rgb('#f2ede3'), skyAmt: 0.2, vignette: 0,
   },
   // The sun a hand above the Spring Mountains: everything it touches is gold, shade goes lilac.
   gold: {
-    tint: rgb('#ffeccf'), shade: rgb('#e4d2e6'), lift: rgb('#060304'), ink: rgb('#402d2b'),
-    chroma: 1.18, contrast: 1.15, sat: 1.03, water: 1, cast: 0.66,
+    tint: rgb('#ffeccf'), shade: rgb('#e4d2e6'), lift: rgb('#060304'), ink: rgb('#2a1c1e'),
+    chroma: 1.18, contrast: 1.15, sat: 1.03, water: 1, cast: 0.9,
     skyTop: rgb('#b9cdea'), skyLow: rgb('#ffe2bd'), skyAmt: 0.55, vignette: 0.03,
   },
   // Sunset itself: peach low on the page, violet high, the lights coming on.
   dusk: {
-    tint: rgb('#ffd3b4'), shade: rgb('#c9b2de'), lift: rgb('#0d050a'), ink: rgb('#46283a'),
-    chroma: 1.32, contrast: 1.4, sat: 1.02, water: 1, cast: 0.7,
+    tint: rgb('#ffd3b4'), shade: rgb('#c9b2de'), lift: rgb('#0d050a'), ink: rgb('#2c1826'),
+    chroma: 1.32, contrast: 1.4, sat: 1.02, water: 1, cast: 0.85,
     skyTop: rgb('#8a7cc4'), skyLow: rgb('#ffb48a'), skyAmt: 0.9, vignette: 0.1,
   },
   // The blue hour: the sky still glows, the ground is already night. The hour the Strip is photographed in.
@@ -100,13 +100,13 @@ export const GRADE: Record<'day' | 'gold' | 'dusk' | 'blue' | 'night' | 'dawnBlu
     skyTop: rgb('#2c3a80'), skyLow: rgb('#b77a9c'), skyAmt: 1, vignette: 0.2,
   },
   dawn: {
-    tint: rgb('#f4d9e4'), shade: rgb('#c7bfe6'), lift: rgb('#08050d'), ink: rgb('#3b2e40'),
-    chroma: 1.18, contrast: 1.28, sat: 0.95, water: 0.95, cast: 0.6,
+    tint: rgb('#f4d9e4'), shade: rgb('#c7bfe6'), lift: rgb('#08050d'), ink: rgb('#251b2a'),
+    chroma: 1.18, contrast: 1.28, sat: 0.95, water: 0.95, cast: 0.8,
     skyTop: rgb('#9db4ea'), skyLow: rgb('#ffc7b2'), skyAmt: 0.88, vignette: 0.08,
   },
   morning: {
-    tint: rgb('#fff3e4'), shade: rgb('#e6dcee'), lift: rgb('#040304'), ink: rgb('#3d2f2c'),
-    chroma: 1.1, contrast: 1.1, sat: 1, water: 1, cast: 0.62,
+    tint: rgb('#fff3e4'), shade: rgb('#e6dcee'), lift: rgb('#040304'), ink: rgb('#261c1e'),
+    chroma: 1.1, contrast: 1.1, sat: 1, water: 1, cast: 0.9,
     skyTop: rgb('#bcd6f0'), skyLow: rgb('#ffeed6'), skyAmt: 0.5, vignette: 0.02,
   },
 };

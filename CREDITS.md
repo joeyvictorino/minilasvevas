@@ -10,10 +10,11 @@ It stands on the work listed here. The same credits are shown in the exhibit its
 
 <https://github.com/yaoderek/littlecity.io> · MIT License · Copyright (c) 2026 Derek Yao and contributors
 
-The rendering system, the hand-drawn ink-and-pencil style and the feel of the camera are adapted from
-littlecity.io: the surface shader with its stepped tones, pencil patterns and hatching; the ink lines found
-from depth, normals and ink groups; the paper; the vertex pools and slot table; the quality governor; the
-orbit camera and the gesture recogniser. Every file in `src/engine/` that began as one of littlecity.io's
+The rendering system and the feel of the camera are adapted from littlecity.io: the surface shader with
+its stepped tones and patterns; the lines found from depth, normals and ink groups; the vertex pools and
+slot table; the quality governor; the orbit camera and the gesture recogniser. (littlecity.io draws in ink
+and colored pencil on paper. That look is still in the code, with its values turned down to nothing in
+`src/engine/look.ts`; the exhibit is shown as pixel art, below.) Every file in `src/engine/` that began as one of littlecity.io's
 says so at its head, names the original file and lists what was changed. littlecity.io is a city *builder*;
 this exhibit removes everything to do with building, growth and simulation and keeps the way it draws. What
 is new here is the night (windows, neon, screens, bloom, the city's own light on its streets), the real map,
@@ -23,8 +24,16 @@ the real sky and the aircraft. Its art guide also shaped how the shapes in `src/
 
 <https://github.com/cannoneyed/isometric-nyc> · MIT License · Copyright (c) 2025 Andy Coenen
 
-An inspiration for presenting a whole real city, laid out from map data, as one continuous drawing seen
-from above, and for cutting the city into tiles. No code or imagery from it is included.
+The exhibit's art style follows Isometric NYC: a whole real city, laid out from map data, shown as one
+continuous piece of isometric pixel art in the manner of SimCity 3000. Its README and the prompts in its
+repository describe that style, and the page here is built to the same description: a fixed isometric
+view; a hard, single-pixel outline round everything; a reduced palette with an ordered (Bayer) dither and
+no smooth gradients; windows as grids of pixel tiles; cars as tiny sprites; hard shadows; neutral colours.
+
+**No code or imagery from it is included**, and the two are made differently. Isometric NYC's picture was
+generated tile by tile by an image model working from 3D renders, and is a finished image. This page draws
+its own picture live, in shaders, from the map: it can therefore change with the hour and carry moving
+aircraft, and it cannot match the generated tiles' hand-finished detail (see README.md, "The look").
 
 ## Data
 

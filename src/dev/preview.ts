@@ -48,8 +48,8 @@ const view = createView(canvas, {
   slab: city ? TABLE.slab : { cx: 0, cz: 0, halfX: 24, halfZ: 24 },
   ground,
   palette: VIEW_PALETTE,
-  pose: { yaw: num('yaw', 40), pitch: num('pitch', 34), zoom, target: [num('x', at.x), num('y', model ? 1 : 0), num('z', at.z)] },
-  ...(params.has('pr') ? { pixelRatio: num('pr', 1) } : {}),
+  pose: { yaw: num('yaw', 45), pitch: num('pitch', 45), zoom, target: [num('x', at.x), num('y', model ? 1 : 0), num('z', at.z)] },
+  ...(params.has('pr') ? { pixelRatio: num('pr', 1) } : { pixel: num('px', LOOK.pixel) }),
   ...(params.has('packed') ? { packed: true } : {}),
 });
 if (params.has('q')) view.setQuality(num('q', 0));

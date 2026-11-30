@@ -99,8 +99,16 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
     preserveDrawingBuffer: opts.preserveDrawingBuffer ?? false,
   });
   const phone = looksLikePhone();
-  const fixedQuality = opts.pixelRatio !== undefined || opts.ink === 'full' || opts.ink === 'half';
-  const levels: Quality[] = fixedQuality
+  // Pixel art: the page is drawn small, one pixel of it to a whole number of the screen's own, and the
+  // browser shows it enlarged without smoothing. Everything after the scene (lines, bloom, the grade)
+  // is then done at that size too, so a line is exactly one pixel of the drawing.
+  const screenRatio = globalThis.devicePixelRatio || 1;
+  const art = opts.pixel && opts.pixel > 0 ? Math.max(1, Math.round(opts.pixel * screenRatio)) : 0;
+  if (art) canvas.style.imageRendering = 'pixelated';
+  const fixedQuality = art > 0 || opts.pixelRatio !== undefined || opts.ink === 'full' || opts.ink === 'half';
+  const levels: Quality[] = art
+    ? [{ pixelRatio: screenRatio / art, superSample: 1, halfInk: false }]
+    : fixedQuality
     ? (() => {
         const pr = opts.pixelRatio ?? Math.min(globalThis.devicePixelRatio ?? 1, 2);
         const half = opts.ink === 'half';
@@ -280,13 +288,14 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
   };
   const surfaceMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
+    defines: art ? { PIXEL: 1 } : {},
     vertexShader: surfaceVertex,
     fragmentShader: scenePass(surfaceFragment),
     uniforms: surfaceUniforms,
   });
   const overlayMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { OVERLAY: 1 },
+    defines: art ? { OVERLAY: 1, PIXEL: 1 } : { OVERLAY: 1 },
     vertexShader: surfaceVertex,
     fragmentShader: surfaceFragment,
     uniforms: surfaceUniforms,
@@ -386,10 +395,15 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
     uMoon: { value: 0.5 },
     uMoonUp: { value: 0 },
     uVignette: { value: 0 },
+    uLevels: { value: 18 },
+    uDither: { value: 1 },
+    uOutline: { value: 0.4 },
+    uRim: { value: 1 },
+    uUpView: v3(),
   };
   const post = (fragment: string, uniforms: Record<string, THREE.IUniform>, defines: Record<string, number> = {}): THREE.RawShaderMaterial =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, defines, vertexShader: screenVertex, fragmentShader: fragment, uniforms, depthTest: false, depthWrite: false });
-  const compositeDefines = (): Record<string, number> => (halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {});
+  const compositeDefines = (): Record<string, number> => (art ? { PIXEL: 1 } : halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {});
   const compositeMaterial = post(compositeFragment, compositeUniforms, compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
   const inkUniforms = { ...compositeUniforms, uOut: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 } };
@@ -462,6 +476,17 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
 
   const applyCamera = (): void => {
     frame = frameOf(shown, width, height);
+    if (art) {
+      // Pixel art: the camera stands on the drawing's own pixels. Without this the same wall is cut
+      // into pixels a little differently in each frame of a slide, and its windows crawl.
+      const across = Math.max(1, Math.round(width * pixelRatio));
+      const one = (frame.halfW * 2) / across;
+      const { right: r, up: u, eye: e } = frame;
+      const a = e[0] * r[0] + e[1] * r[1] + e[2] * r[2], b = e[0] * u[0] + e[1] * u[1] + e[2] * u[2];
+      const da = Math.round(a / one) * one - a, db = Math.round(b / one) * one - b;
+      const move: Vec3 = [r[0] * da + u[0] * db, r[1] * da + u[1] * db, r[2] * da + u[2] * db];
+      frame = { ...frame, eye: [e[0] + move[0], e[1] + move[1], e[2] + move[2]], target: [frame.target[0] + move[0], frame.target[1] + move[1], frame.target[2] + move[2]] };
+    }
     camera.left = -frame.halfW;
     camera.right = frame.halfW;
     camera.top = frame.halfH;
@@ -654,6 +679,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
     scale: () => pixelsPerUnit(shown, width, height),
 
     quality: () => ({ level, levels: levels.map((q) => ({ ...q })) }),
+    pixelSize: () => art,
     setQuality(next) {
       const to = Math.max(0, Math.min(levels.length - 1, Math.round(next)));
       if (to === level) return;
@@ -770,6 +796,11 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
       cu.uSoft.value = LOOK.inkSoft * (0.55 + 0.45 * closeness);
       cu.uWobble.value = LOOK.wobble;
       cu.uPaperAmt.value = LOOK.paper;
+      cu.uLevels.value = LOOK.levels;
+      cu.uDither.value = LOOK.dither;
+      cu.uOutline.value = LOOK.outline;
+      cu.uRim.value = LOOK.rim;
+      cu.uUpView.value.set(frame.right[1], frame.up[1], -frame.forward[1]);
       set3(cu.uInk.value, sky.ink);
       set3(cu.uTint.value, sky.tint);
       set3(cu.uLift.value, sky.lift);

@@ -8,7 +8,7 @@ import rawBuildings from './buildings.json';
 import raw from './map.json';
 import type { Pt } from '../kit/paths';
 
-export type RoadClass = 'freeway' | 'ramp' | 'primary' | 'secondary';
+export type RoadClass = 'freeway' | 'ramp' | 'primary' | 'secondary' | 'street' | 'lane';
 
 export interface Road {
   cls: RoadClass;

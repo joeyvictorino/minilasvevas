@@ -94,9 +94,10 @@ export const PATTERN = {
   runway: 35, //   a runway: centre line, threshold bars, white edge lights at night
   taxiway: 36, //  a taxiway: yellow centre line, blue edge lights at night
   desert: 37, //   the valley floor: gravel stipple, creosote specks, pale washes
-  lots: 38, //     city ground between the big things: a faint street grid, amber street lamps at night
+  lots: 38, //     city ground between the big things, amber street lamps at night. `aux` says what the ground is (LOT).
   roofing: 39, //  a flat commercial roof: pale, with air-handling units and a parapet line
   facade: 40, //   a low commercial wall: a shopfront band at the foot that lights at night, plain above
+  street: 41, //   a small street: plain asphalt, a centre line up close, a car now and then. `aux` and `edge` as a road's.
 } as const;
 export type PatternId = (typeof PATTERN)[keyof typeof PATTERN];
 
@@ -116,6 +117,12 @@ export function isAirMesh(mesh: { pattern: Uint8Array }): boolean {
   for (let i = 0; i < p.length; i++) if (!isAirPattern(p[i]!)) return false;
   return true;
 }
+
+/**
+ * What a piece of city ground is (the `lots` pattern), written with setAux as `LOT.x / 8`. In pixel art
+ * each is drawn as what it is; the pencilled table draws them all alike.
+ */
+export const LOT = { bare: 0, parking: 1, yards: 2, paved: 3 } as const;
 
 /** How a `neon` surface moves: put one of these in `edge`. The default (no edge set) is steady. */
 export const NEON = {

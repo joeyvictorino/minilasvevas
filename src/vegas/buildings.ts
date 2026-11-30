@@ -1,6 +1,6 @@
 // The city's buildings. They are the city model the Council supplied (src/vegas/data/citymodel.ts):
 // every building of the Strip corridor as its real outline pulled up to a height, raised here again
-// exactly as that file has it and drawn in the page's ink and pencil.
+// exactly as that file has it and drawn in the page's own manner.
 //
 // The model is a picture of July 2021, and of the corridor only. So three things are done to it, and
 // no more:
@@ -239,7 +239,8 @@ const KNOWN: [RegExp, Dress][] = [
 /** Ordinary walls, mostly pale: the model is read by its shapes, and the famous towers by their colour. */
 const WALLS = [PALETTE.stuccoWhite, PALETTE.stucco, PALETTE.stuccoWhite, PALETTE.stuccoGrey, PALETTE.stuccoWarm, PALETTE.stucco, PALETTE.concrete];
 const GLASS = [PALETTE.glassSky, PALETTE.glassBlue, PALETTE.glass, PALETTE.glassTeal, PALETTE.glassDark];
-const ROOFS = [PALETTE.roofWhite, PALETTE.roofGrey, PALETTE.roofWhite, PALETTE.roofGrey, PALETTE.concrete];
+/** Flat roofs: gravel and membrane, mostly grey, some pale. */
+const ROOFS = [PALETTE.roofGrey, PALETTE.concreteDark, PALETTE.roofGrey, PALETTE.stoneShade, PALETTE.roofWhite, PALETTE.concrete];
 
 function dressOf(b: CityBuilding, seed: number): Dress {
   const r = rand(seed, 'dress');
@@ -305,31 +306,43 @@ function sheet(m: MeshBuilder, ring: readonly Pt[], y: number): void {
   for (const [i, j, k] of triangulate(ring)) m.tri([ring[i]![0], y, ring[i]![1]], [ring[k]![0], y, ring[k]![1]], [ring[j]![0], y, ring[j]![1]], { normals: [[0, 1, 0], [0, 1, 0], [0, 1, 0]] });
 }
 
+/** A colour brought a fifth of the way to white: a parapet's, a coping's. */
+function paler(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const up = (v: number): number => Math.round(v + (255 - v) * 0.2);
+  return `#${((up((n >> 16) & 255) << 16) | (up((n >> 8) & 255) << 8) | up(n & 255)).toString(16).padStart(6, '0')}`;
+}
+
 const HOME_WALLS = [PALETTE.stucco, PALETTE.stuccoWarm, PALETTE.stuccoWhite, PALETTE.stuccoPeach, PALETTE.stuccoGrey];
 const HOME_ROOFS = [PALETTE.roofTan, PALETTE.roofTile, PALETTE.roofTan, PALETTE.roofGrey, PALETTE.roofTileDark, PALETTE.roofTan];
 
 /** One building, raised from its outline: walls, and a flat roof a hair proud of them so its edge is drawn. */
 export function raise(m: MeshBuilder, b: CityBuilding, opts: RaiseOptions = {}): void {
   const seed = hash(0x9b1, b.id);
-  const h = Math.max(tall(b.metres), 0.03);
+  // (A hair of its own on every height: where two outlines overlap and are as tall as each other, one
+  // roof lies cleanly over the other instead of the two flickering through one another.)
+  const h = Math.max(tall(b.metres), 0.03) + ((seed >>> 8) % 8) * 0.0012;
   if (isHome(b.kind, b.area, b.metres) && !b.name) {
     // A house: there are twenty thousand of them, so each is as few triangles as will do. Its walls
     // have a lit window or two at night; its roof is the tile of the valley, tan or terracotta.
     m.with({ color: HOME_WALLS[seed % HOME_WALLS.length]!, pattern: PATTERN.facade, ink: b.id, edge: 1 }, () => m.extrude(b.ring, 0, h, { cap: 'none' }));
-    m.with({ color: HOME_ROOFS[(seed >> 4) % HOME_ROOFS.length]!, pattern: PATTERN.none, ink: b.id }, () => sheet(m, b.ring, h));
+    m.with({ color: HOME_ROOFS[(seed >>> 4) % HOME_ROOFS.length]!, pattern: PATTERN.none, ink: b.id }, () => sheet(m, b.ring, h));
     return;
   }
   const dress = dressOf(b, seed);
   const low = b.metres < 13;
   m.with({ color: dress.color, pattern: dress.pattern, ink: `${b.id}-walls`, ...(dress.style !== undefined ? { edge: dress.style } : {}) }, () => m.extrude(b.ring, 0, h, { cap: 'none' }));
-  const roof = dress.roof ?? (dress.pattern === PATTERN.curtain ? PALETTE.steelDark : ROOFS[(seed >> 3) % ROOFS.length]!);
+  const roof = dress.roof ?? (dress.pattern === PATTERN.curtain ? PALETTE.steelDark : ROOFS[(seed >>> 3) % ROOFS.length]!);
   if (low && b.area < 0.08) {
     // A small low building: its roof is one flat sheet.
     m.with({ color: roof, pattern: PATTERN.none, ink: `${b.id}-walls` }, () => sheet(m, b.ring, h));
     return;
   }
+  // A parapet in the wall's own colour, paler, and the roof inside it. (They share the walls' ink: no
+  // line is drawn where they meet. The pale line round the roof's edge is the page's doing.)
   const lip = low ? 0.006 : 0.014;
-  m.with({ color: roof, pattern: PATTERN.roofing, ink: `${b.id}-roof` }, () => m.extrude(b.ring, h - 0.003, h + lip, { cap: 'top' }));
+  m.with({ color: paler(dress.color), pattern: PATTERN.none, ink: `${b.id}-walls` }, () => m.extrude(b.ring, h, h + lip, { cap: 'none' }));
+  m.with({ color: roof, pattern: PATTERN.roofing, ink: `${b.id}-walls` }, () => sheet(m, b.ring, h + lip));
   if (opts.crown && b.metres >= 40) {
     // The line of light: a thin band standing just outside the top of the walls, all the way round.
     const ring = b.ring, n = ring.length;

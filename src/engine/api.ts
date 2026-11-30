@@ -94,6 +94,12 @@ export interface ViewOptions {
   pose: CameraPose;
   /** Device pixel ratio; given, the view keeps to it instead of choosing by how fast frames come. */
   pixelRatio?: number;
+  /**
+   * Pixel art: one pixel of the drawing is about this many CSS pixels across (a whole number of the
+   * screen's own pixels), shown enlarged with no smoothing; the camera moves by whole pixels of it.
+   * 0 or left out: the page is drawn smooth, at the screen's own sharpness.
+   */
+  pixel?: number;
   /** Where the ink lines are computed: 'full' at the canvas resolution, 'half' at half of it. Default: by quality level. */
   ink?: 'auto' | 'full' | 'half';
   /** Keep the drawing buffer readable (screenshots). Default false. */
@@ -173,6 +179,8 @@ export interface DioramaView {
   scale(): number;
 
   quality(): { level: number; levels: { pixelRatio: number; superSample: number; halfInk: boolean; rough?: true }[] };
+  /** Pixel art: how many of the screen's own pixels one pixel of the drawing covers (0: it is not pixel art). */
+  pixelSize(): number;
   setQuality(level: number): void;
   gpu(): string;
 

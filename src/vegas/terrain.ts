@@ -1,47 +1,104 @@
-// The table itself: a slab of desert, the city's ground laid on it, and the mountains round its rim.
+// The ground: the desert floor running out past the edge of the view, the city's ground laid on it,
+// and the mountains round the valley.
 //
 // The city is to scale; the mountains are not. In life the Spring Mountains stand thirty kilometres
-// west of the Strip and Frenchman Mountain fifteen east; here they are drawn in to the table's edge,
-// much lower than life, as the painted backdrop of a museum diorama is. Their order round the
-// compass is true: the high, snow-capped Spring Mountains and the red Calico Hills of Red Rock Canyon
-// to the west, the Sheep Range to the north, Frenchman and Sunrise Mountains to the east, and the
-// low dark McCullough Range to the south, with a gap where Interstate 15 leaves for California.
+// west of the Strip and Frenchman Mountain fifteen east; here they are drawn in close round the city,
+// much lower than life. Their order round the compass is true: the high, snow-capped Spring Mountains
+// and the red Calico Hills of Red Rock Canyon to the west, the Sheep Range to the north, Frenchman and
+// Sunrise Mountains to the east, and the low dark McCullough Range to the south, with a gap where
+// Interstate 15 leaves for California.
 
 import { compose, rotationY, scaling, translation } from '@/engine/mat4';
-import { MeshBuilder, PATTERN, type MeshData } from '@/engine/mesh';
+import { LOT, MeshBuilder, PATTERN, type MeshData } from '@/engine/mesh';
 import { rand } from '@/engine/rand';
+import { gatherBuildings, isHome } from './buildings';
 import { CITY, SLAB } from './geo';
-import { roundRect } from './kit/shapes';
 import { PALETTE } from './palette';
+import { siteAt } from './sites';
 
 const SEED = 0x1a5;
-/** How thick the table is. */
-export const SLAB_DEPTH = 1.7;
+/** How far the desert floor runs from the middle of the map: beyond anything the camera can see. */
+const FLOOR = 420;
 
-/** The slab of desert, with the city's ground on it. */
+/** The side of one square of the city's ground: fifty metres. (The lots pattern rules its kerbs on the same grid.) */
+export const LOT_TILE = 0.5;
+/** How far inside the city's edge its ground is wholly the city's. */
+const EDGE_IN = 3.4;
+
+/**
+ * What each square of the city's ground is, from what stands on it: paving on a landmark's own
+ * ground, a car park under and beside any other large building, back yards where the houses are, and
+ * bare ground where there is nothing.
+ */
+export function lotKinds(): { x0: number; z0: number; nx: number; nz: number; kinds: Uint8Array } {
+  const T = LOT_TILE;
+  const x0 = Math.floor((CITY.minX - 1.2) / T) * T, z0 = Math.floor((CITY.minZ - 1.2) / T) * T;
+  const nx = Math.ceil((CITY.maxX + 1.2 - x0) / T), nz = Math.ceil((CITY.maxZ + 1.2 - z0) / T);
+  const homes = new Uint8Array(nx * nz), large = new Uint8Array(nx * nz);
+  for (const b of gatherBuildings()) {
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const [x, z] of b.ring) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const into = isHome(b.kind, b.area, b.metres) && !b.name ? homes : large;
+    const i0 = Math.max(0, Math.floor((minX - x0) / T)), i1 = Math.min(nx - 1, Math.floor((maxX - x0) / T));
+    const j0 = Math.max(0, Math.floor((minZ - z0) / T)), j1 = Math.min(nz - 1, Math.floor((maxZ - z0) / T));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) into[j * nx + i] = 1;
+  }
+  const kinds = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      kinds[k] = siteAt(x0 + (i + 0.5) * T, z0 + (j + 0.5) * T) ? LOT.paved : large[k] ? LOT.parking : homes[k] ? LOT.yards : LOT.bare;
+    }
+  }
+  // A large building's car park runs a tile out from its walls; a gap among houses is a yard too.
+  const first = kinds.slice();
+  const at = (src: Uint8Array, i: number, j: number): number => (i < 0 || j < 0 || i >= nx || j >= nz ? LOT.bare : src[j * nx + i]!);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      if (first[j * nx + i] !== LOT.bare) continue;
+      const round = [at(first, i - 1, j), at(first, i + 1, j), at(first, i, j - 1), at(first, i, j + 1)];
+      if (round.some((v) => v === LOT.parking || v === LOT.paved)) kinds[j * nx + i] = LOT.parking;
+      else if (round.filter((v) => v === LOT.yards).length >= 2) kinds[j * nx + i] = LOT.yards;
+    }
+  }
+  return { x0, z0, nx, nz, kinds };
+}
+
+/** The desert floor, with the city's ground on it. */
 export function buildGround(): MeshData {
   const b = new MeshBuilder({ ink: 'ground', soft: true });
   const cx = (SLAB.minX + SLAB.maxX) / 2, cz = (SLAB.minZ + SLAB.maxZ) / 2;
-  const w = SLAB.maxX - SLAB.minX, d = SLAB.maxZ - SLAB.minZ;
-  b.with({ color: PALETTE.desert, pattern: PATTERN.desert, ink: 'slab' }, () => b.extrude(roundRect(cx, cz, w, d, 3.5, 6), -SLAB_DEPTH, 0, { cap: 'top', smooth: true }));
-  // The city's ground: pale lots with a grid of side streets. `edge` says how far inside the city a
-  // point is; the shader lets the desert wander in over the first stretch, so the town has no ruled border.
+  // The map fills the view, as a city game's does: there is no table's edge to come to.
+  b.with({ color: PALETTE.desert, pattern: PATTERN.desert, ink: 'slab' }, () => b.quad([cx - FLOOR, 0, cz - FLOOR], [cx - FLOOR, 0, cz + FLOOR], [cx + FLOOR, 0, cz + FLOOR], [cx + FLOOR, 0, cz - FLOOR]));
+  // The city's ground, in square tiles: each is what stands on it (lotKinds). `edge` says how far inside
+  // the city a point is; the shader lets the desert wander in over the first stretch, so the town has no
+  // ruled border.
   const y = 0.004;
-  const ring = (inset: number): [number, number][] => [
-    [CITY.minX + inset, CITY.minZ + inset],
-    [CITY.maxX - inset, CITY.minZ + inset],
-    [CITY.maxX - inset, CITY.maxZ - inset],
-    [CITY.minX + inset, CITY.maxZ - inset],
-  ];
-  const outer = ring(-1.2), inner = ring(2.2);
+  const { x0, z0, nx, nz, kinds } = lotKinds();
+  const x1 = x0 + nx * LOT_TILE, z1 = z0 + nz * LOT_TILE;
+  const inside = (x: number, z: number): number => Math.max(0, Math.min(EDGE_IN, x - x0, x1 - x, z - z0, z1 - z));
   b.with({ color: PALETTE.lot, pattern: PATTERN.lots, ink: 'city' }, () => {
-    for (let i = 0; i < 4; i++) {
-      const a = outer[i]!, c = outer[(i + 1) % 4]!, e = inner[(i + 1) % 4]!, f = inner[i]!;
-      // (Counter-clockwise seen from above: with z running south, that is a, f, e, c.)
-      b.quad([a[0], y, a[1]], [f[0], y, f[1]], [e[0], y, e[1]], [c[0], y, c[1]], { edge: [0, 3.4, 3.4, 0] });
+    for (let j = 0; j < nz; j++) {
+      const za = z0 + j * LOT_TILE, zb = za + LOT_TILE;
+      for (let i = 0; i < nx; ) {
+        const kind = kinds[j * nx + i]!;
+        // Well inside the city a run of tiles that are alike is one piece; near its edge, where `edge`
+        // bends from tile to tile, each tile is its own.
+        const deep = (k: number): boolean => inside(x0 + k * LOT_TILE, za) >= EDGE_IN && inside(x0 + (k + 1) * LOT_TILE, zb) >= EDGE_IN;
+        let k = i + 1;
+        if (deep(i)) while (k < nx && kinds[j * nx + k] === kind && deep(k)) k++;
+        const xa = x0 + i * LOT_TILE, xb = x0 + k * LOT_TILE;
+        const aux = kind / 8;
+        // (Counter-clockwise seen from above, z running south: north-west, south-west, south-east, north-east.)
+        b.quad([xa, y, za], [xa, y, zb], [xb, y, zb], [xb, y, za], { aux: [aux, aux, aux, aux], edge: [inside(xa, za), inside(xa, zb), inside(xb, zb), inside(xb, za)] });
+        i = k;
+      }
     }
-    b.setEdge(3.4);
-    b.quad([inner[0]![0], y, inner[0]![1]], [inner[3]![0], y, inner[3]![1]], [inner[2]![0], y, inner[2]![1]], [inner[1]![0], y, inner[1]![1]]);
   });
   return b.build();
 }

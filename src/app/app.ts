@@ -13,6 +13,7 @@ import { createTraffic, type Shown } from '@/air/traffic';
 import type { CameraPose } from '@/engine/camera';
 import { panPose, turnBetween, ZOOM_SPAN } from '@/engine/camera';
 import { INPUT } from '@/engine/gestures';
+import { LOOK } from '@/engine/look';
 import type { Vec3 } from '@/engine/mat4';
 import { createPicker } from '@/engine/pick';
 import { attachPointer } from '@/engine/pointer';
@@ -29,12 +30,20 @@ import { createLabels, type LabelSpec } from '@/ui/labels';
 import { createPanel, type AircraftCard } from '@/ui/panel';
 import { createAbout, createPlacesList } from '@/ui/sheets';
 import { createTimeControl } from '@/ui/timebar';
-import { CONFIG, DRIFT, KIOSK_RESET, PREVIEW_RETURN } from './config';
+import { CONFIG, KIOSK_RESET, PREVIEW_RETURN } from './config';
 
-/** The opening view: the Strip from the south-east, low enough to see the towers stand up. */
-const HERO: CameraPose = { yaw: 38, pitch: 28, zoom: ZOOM_SPAN / 34, target: [-15, 0.8, 6] };
+/**
+ * The view is isometric, as a city game's is: 45 degrees down, with the streets running corner to
+ * corner of the page. It turns, but only by quarter turns, so that at rest it is always one of four
+ * such views (a drag may turn it freely; let go, it settles on the nearest).
+ */
+const ISO = { yaw: 45, pitch: 45 } as const;
+/** The nearest of the four views to a bearing. */
+const quarter = (yaw: number): number => ISO.yaw + Math.round((yaw - ISO.yaw) / 90) * 90;
+/** The opening view: the Strip from the south-east. */
+const HERO: CameraPose = { yaw: ISO.yaw, pitch: ISO.pitch, zoom: ZOOM_SPAN / 14, target: [-15.6, 0.6, 5.2] };
 /** Where the opening glide starts: the whole valley from high up. */
-const AERIAL: CameraPose = { yaw: 14, pitch: 58, zoom: ZOOM_SPAN / 150, target: [-4, 0, 2] };
+const AERIAL: CameraPose = { yaw: ISO.yaw, pitch: ISO.pitch, zoom: ZOOM_SPAN / 150, target: [-4, 0, 2] };
 
 /** A place as it stands on the table. */
 interface Spot {
@@ -132,14 +141,17 @@ export async function start(): Promise<void> {
   const given = CONFIG.camera;
   const custom = given.span !== null || given.x !== null || given.yaw !== null;
   // (Held upright, a phone shows a tall slice of the table: the opening view comes a little closer.)
-  const hero: CameraPose = window.innerHeight > window.innerWidth * 1.2 ? { ...HERO, zoom: ZOOM_SPAN / 26, target: [-15.5, 0.8, 7.5] } : HERO;
+  const hero: CameraPose = window.innerHeight > window.innerWidth * 1.2 ? { ...HERO, zoom: ZOOM_SPAN / 13, target: [-17, 0.6, 6.4] } : HERO;
   const wanted: CameraPose = custom
-    ? { yaw: given.yaw ?? HERO.yaw, pitch: given.pitch ?? HERO.pitch, zoom: ZOOM_SPAN / (given.span ?? 34), target: [given.x ?? HERO.target[0], 0.8, given.z ?? HERO.target[2]] }
+    ? { yaw: given.yaw ?? HERO.yaw, pitch: given.pitch ?? HERO.pitch, zoom: given.span ? ZOOM_SPAN / given.span : HERO.zoom, target: [given.x ?? HERO.target[0], 0.6, given.z ?? HERO.target[2]] }
     : hero;
   const intro = CONFIG.intro && !reduced && !custom && !CONFIG.place;
   let view: ReturnType<typeof createView>;
   try {
-    view = createView(canvas, { ...TABLE, pose: intro ? AERIAL : wanted, ...(CONFIG.pixelRatio !== null ? { pixelRatio: CONFIG.pixelRatio } : {}) });
+    // One pixel of the drawing is as many screen pixels as make the page about seven hundred of them
+    // across: one on a phone, two on a laptop, three on a very wide screen.
+    LOOK.pixel = CONFIG.pixel ?? Math.min(3, Math.max(1, Math.round((window.innerWidth / 700) * 2) / 2));
+    view = createView(canvas, { ...TABLE, pose: intro ? AERIAL : wanted, ...(CONFIG.pixelRatio !== null ? { pixelRatio: CONFIG.pixelRatio } : { pixel: LOOK.pixel }) });
   } catch (e) {
     console.error(e);
     fail('This exhibit needs WebGL 2, which this browser or device does not offer. Please try a current version of Chrome, Edge, Firefox or Safari.');
@@ -229,7 +241,7 @@ export async function start(): Promise<void> {
     },
     zoom: (f) => view.zoomBy(f),
     home: () => goHome(),
-    north: () => view.glideTo({ yaw: 0 }, 0.9),
+    turn: () => turnBy(90),
     aircraft: () => about.open('aircraft'),
   }, { kiosk: CONFIG.kiosk, touch });
   chrome.setLabels(labels.visible());
@@ -269,18 +281,18 @@ export async function start(): Promise<void> {
       const b = spot.landmark.bounds;
       const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, top = b.max[1];
       const r = Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2;
-      const pitch = v.pitch ?? 30, rad = (pitch * Math.PI) / 180;
+      const pitch = ISO.pitch, rad = (pitch * Math.PI) / 180;
       const need = Math.max((2.5 * r * small) / freeW, ((top * Math.cos(rad) + 2 * r * Math.sin(rad)) * 1.35 * small) / freeH);
-      // Seen from three-quarters in front: of the two such views, the one that needs the smaller turn.
-      const facing = 180 - bearingOf(spot.landmark);
-      const a = facing + 34, c = facing - 34;
-      const yaw = v.yaw ?? (Math.abs(turnBetween(now.yaw, a)) < Math.abs(turnBetween(now.yaw, c)) ? a : c);
+      // Of the four views, the one that looks most squarely at its front; or, if that is the one
+      // behind it, the view already on the page.
+      const front = quarter(180 - bearingOf(spot.landmark));
+      const yaw = Math.abs(turnBetween(now.yaw, front)) > 135 ? quarter(now.yaw) : front;
       pose = { yaw, pitch, zoom: ZOOM_SPAN / clamp(v.span ?? need, 5.5, 36), target: [cx, top * 0.34, cz] };
     } else {
       const site = spot.place.site!;
       const [x, z] = site.look ? toWorld(site.look.lat, site.look.lon) : [spot.anchor[0], spot.anchor[2]];
       const span = clamp(((v.span ?? site.span) * small) / Math.min(freeW, freeH), 6, CAMERA_LIMITS.maxSpan);
-      pose = { yaw: v.yaw ?? now.yaw, pitch: v.pitch ?? 34, zoom: ZOOM_SPAN / span, target: [x, 0.5, z] };
+      pose = { yaw: quarter(now.yaw), pitch: ISO.pitch, zoom: ZOOM_SPAN / span, target: [x, 0.5, z] };
     }
     // Slide it into the middle of what the panel leaves free.
     return panPose(pose, (inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2, w, h, CAMERA_LIMITS);
@@ -343,6 +355,12 @@ export async function start(): Promise<void> {
     places.setCurrent(null);
     setHash(null);
   }
+  /** Turns the view by a quarter turn (or back to the nearest of the four views, with 0). */
+  function turnBy(degrees: number): void {
+    const to = quarter(view.getCamera().yaw) + degrees;
+    if (reduced) view.setCamera({ yaw: to, pitch: ISO.pitch });
+    else view.glideTo({ yaw: to, pitch: ISO.pitch }, 0.7);
+  }
   function goHome(): void {
     clearChoice();
     if (reduced) view.setCamera(hero);
@@ -381,7 +399,6 @@ export async function start(): Promise<void> {
     lastTouch = performance.now();
     feed?.touched(Date.now());
     chrome.dismissHint();
-    drift = null;
   };
   let pointer: { x: number; y: number } | null = null, pointerMoved = false;
   attachPointer(canvas, {
@@ -398,9 +415,10 @@ export async function start(): Promise<void> {
       else if (region && view.scale() < 26) choosePlace(region, true);
       time.close();
     },
-    orbit: (dx, dy) => {
+    orbit: (dx) => {
+      // (Round, but not up or down: the view keeps its 45 degrees.)
       touched();
-      view.orbit(-dx * INPUT.orbitYaw, dy * INPUT.orbitPitch);
+      view.orbit(-dx * INPUT.orbitYaw, 0);
     },
     pan: (dx, dy) => {
       touched();
@@ -423,7 +441,11 @@ export async function start(): Promise<void> {
       pointer = null;
       pointerMoved = true;
     },
-    dragging: (on) => canvas.classList.toggle('dragging', on),
+    dragging(on) {
+      canvas.classList.toggle('dragging', on);
+      // Let go of a turn, and the view settles on the nearest of its four.
+      if (!on && Math.abs(turnBetween(view.getCamera().yaw, quarter(view.getCamera().yaw))) > 0.01) turnBy(0);
+    },
   });
 
   // ── the keyboard
@@ -445,12 +467,10 @@ export async function start(): Promise<void> {
       case 'ArrowDown': view.pan(0, -step); break;
       case '+': case '=': view.zoomBy(1.35); break;
       case '-': case '_': view.zoomBy(1 / 1.35); break;
-      case 'q': case 'Q': case '[': view.orbit(-15, 0); break;
-      case 'e': case 'E': case ']': view.orbit(15, 0); break;
-      case 'PageUp': view.orbit(0, 6); break;
-      case 'PageDown': view.orbit(0, -6); break;
+      case 'q': case 'Q': case '[': turnBy(-90); break;
+      case 'e': case 'E': case ']': turnBy(90); break;
       case 'Home': case 'h': case 'H': goHome(); break;
-      case 'n': case 'N': view.glideTo({ yaw: 0 }, 0.9); break;
+      case 'n': case 'N': view.glideTo({ yaw: ISO.yaw, pitch: ISO.pitch }, 0.9); break;
       case 'l': case 'L':
         labels.setVisible(!labels.visible());
         chrome.setLabels(labels.visible());
@@ -527,7 +547,6 @@ export async function start(): Promise<void> {
   const governor = CONFIG.quality === null && CONFIG.pixelRatio === null ? createGovernor(levels.length, view.quality().level, (l) => !!levels[l]?.rough) : null;
 
   const lifts = new Map<string, number>();
-  let drift: { yaw: number; since: number } | null = null;
   let last = performance.now(), lastUi = 0, lastPose = view.shownCamera(), frames = 0;
   const t0 = performance.now();
 
@@ -543,13 +562,7 @@ export async function start(): Promise<void> {
     moment = clock.update(Date.now());
     wear();
 
-    // The camera drifts a little when nobody has touched the page for a while.
     const idle = (now - lastTouch) / 1000;
-    if (!reduced && !chosen && !view.gliding() && idle > DRIFT.after && CONFIG.still === null) {
-      drift ??= { yaw: view.getCamera().yaw, since: now };
-      const want = drift.yaw + DRIFT.sway * Math.sin(((now - drift.since) / 1000 / DRIFT.period) * Math.PI * 2);
-      view.orbit(want - view.getCamera().yaw, 0);
-    }
     // An unattended exhibit puts itself back as it was.
     if (CONFIG.kiosk && idle > KIOSK_RESET && (chosen || clock.previewing() !== null || places.isOpen())) {
       places.close();

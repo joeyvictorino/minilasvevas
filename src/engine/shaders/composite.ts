@@ -186,7 +186,11 @@ vec3 decN(vec4 s){ vec2 xy = s.xy * 2.0 - 1.0; return vec3(xy, sqrt(max(0.0, 1.0
 // 61440 up: a high byte of 240 or more (engine/mesh.ts, SOFT_INK). A line with background on both
 // sides of it is drawn in a lighter pencil; a line round anything else keeps its full weight.
 float softId(vec4 s){ return step(239.5 / 255.0, s.z); }
+// ... and one id (65535: both bytes full) is for what the pen leaves alone, water in the air: no line
+// is drawn where it is on either side.
+float quietId(vec4 s){ return step(254.5 / 255.0, s.z) * step(254.5 / 255.0, s.w); }
 float gSoft = 0.0;
+float gQuiet = 0.0;
 
 // px is the pen's half-width for silhouettes; seams and creases, the lines inside a shape, are
 // drawn with a finer one (uInner of it), so a close-up keeps a delicate interior and a firm outline.
@@ -197,6 +201,7 @@ float surfaceEdgeAt(vec2 uv, vec2 px){
   vec2 ox = vec2(px.x * uInner, 0.0), oy = vec2(0.0, px.y * uInner);
   vec4 sa = texture(tId, uv + ox), sb = texture(tId, uv - ox), sc = texture(tId, uv + oy), sd = texture(tId, uv - oy);
   gSoft = min(softId(s0), min(min(softId(sa), softId(sb)), min(softId(sc), softId(sd))));
+  gQuiet = max(quietId(s0), max(max(quietId(sa), quietId(sb)), max(quietId(sc), quietId(sd))));
   float eId = step(0.5 / 255.0, abs(sa.z - s0.z) + abs(sa.w - s0.w));
   eId = max(eId, step(0.5 / 255.0, abs(sb.z - s0.z) + abs(sb.w - s0.w)));
   eId = max(eId, step(0.5 / 255.0, abs(sc.z - s0.z) + abs(sc.w - s0.w)));
@@ -232,16 +237,16 @@ float edge(vec2 uv, float thick){
   // (Each tap is weighed by whether it lies wholly in the background: surfaceEdgeAt leaves that in gSoft.)
 #ifdef FINE_DEPTH
   float e = 0.0;
-  float s1 = surfaceEdgeAt(uv + t1, px); e += max(s1, depthEdgeAt(uv + t1, px)) * mix(1.0, uSoft, gSoft);
-  float s2 = surfaceEdgeAt(uv + t2, px); e += max(s2, depthEdgeAt(uv + t2, px)) * mix(1.0, uSoft, gSoft);
-  float s3 = surfaceEdgeAt(uv + t3, px); e += max(s3, depthEdgeAt(uv + t3, px)) * mix(1.0, uSoft, gSoft);
-  float s4 = surfaceEdgeAt(uv + t4, px); e += max(s4, depthEdgeAt(uv + t4, px)) * mix(1.0, uSoft, gSoft);
+  float s1 = surfaceEdgeAt(uv + t1, px); e += max(s1, depthEdgeAt(uv + t1, px)) * mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
+  float s2 = surfaceEdgeAt(uv + t2, px); e += max(s2, depthEdgeAt(uv + t2, px)) * mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
+  float s3 = surfaceEdgeAt(uv + t3, px); e += max(s3, depthEdgeAt(uv + t3, px)) * mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
+  float s4 = surfaceEdgeAt(uv + t4, px); e += max(s4, depthEdgeAt(uv + t4, px)) * mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
   return 0.25 * e;
 #else
-  float s1 = surfaceEdgeAt(uv + t1, px); float k1 = mix(1.0, uSoft, gSoft);
-  float s2 = surfaceEdgeAt(uv + t2, px); float k2 = mix(1.0, uSoft, gSoft);
-  float s3 = surfaceEdgeAt(uv + t3, px); float k3 = mix(1.0, uSoft, gSoft);
-  float s4 = surfaceEdgeAt(uv + t4, px); float k4 = mix(1.0, uSoft, gSoft);
+  float s1 = surfaceEdgeAt(uv + t1, px); float k1 = mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
+  float s2 = surfaceEdgeAt(uv + t2, px); float k2 = mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
+  float s3 = surfaceEdgeAt(uv + t3, px); float k3 = mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
+  float s4 = surfaceEdgeAt(uv + t4, px); float k4 = mix(1.0, uSoft, gSoft) * (1.0 - gQuiet);
   float surf = 0.25 * (s1 * k1 + s2 * k2 + s3 * k3 + s4 * k4);
   float depth = 0.5 * (depthEdgeAt(uv + t1, px) * k1 + depthEdgeAt(uv + t3, px) * k3);
   return max(surf, depth);

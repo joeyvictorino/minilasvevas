@@ -45,6 +45,12 @@ export interface MeshData {
 /** Ink ids from here up are the background's: lines between two of them are drawn softly (shaders/composite.ts). */
 export const SOFT_INK = 61440;
 
+/**
+ * The ink id of things the pen leaves alone: water in the air, a wisp of anything. No line is drawn
+ * round a surface with this id, nor where it passes in front of something else. Use `setInkId(NO_INK)`.
+ */
+export const NO_INK = 65535;
+
 /** `edge` value meaning "no marked edge near here". */
 export const EDGE_FAR = 9;
 
@@ -280,7 +286,7 @@ export class MeshBuilder {
   /** The raw ink id of a group in this builder: 1 to SOFT_INK − 1, or from SOFT_INK up for a soft builder. */
   inkOf(group: number | string): number {
     const h = hash(this.inkBase, group);
-    return this.soft ? SOFT_INK + (h % (65536 - SOFT_INK)) : (h % (SOFT_INK - 1)) + 1;
+    return this.soft ? SOFT_INK + (h % (NO_INK - SOFT_INK)) : (h % (SOFT_INK - 1)) + 1;
   }
   setEdge(distance: number): this {
     this.state.edge = distance;

@@ -5,7 +5,7 @@
 import type { DioramaView, SlotHandle } from './api';
 import { createLightBake, type LightBake } from './lightbake';
 import { identity, type Mat4Like } from './mat4';
-import type { ColorInput, MeshData } from './mesh';
+import { meshBounds, type ColorInput, type MeshData } from './mesh';
 import type { GroundMap } from './shaders/ground';
 
 export interface PutOptions {
@@ -59,7 +59,17 @@ export function createStage(view: DioramaView, ground: GroundMap, lightMapSize =
     place(group, key, mesh, matrix, o) {
       const slot = view.slot({ air: o?.ground === false });
       slot.setMatrix(matrix);
-      groupFor(group, o).put(key, mesh, slot.slot);
+      const g = groupFor(group, o);
+      g.put(key, mesh, slot.slot);
+      if (mesh.position.length) {
+        // Where it stands on the table, for culling: its own box carried there, and a margin for
+        // a part that turns or rises about its place.
+        const box = meshBounds(mesh), m = matrix;
+        const c = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
+        const r = Math.hypot(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]) / 2;
+        const scale = Math.max(Math.hypot(m[0]!, m[1]!, m[2]!), Math.hypot(m[4]!, m[5]!, m[6]!), Math.hypot(m[8]!, m[9]!, m[10]!));
+        g.bound(m[0]! * c[0]! + m[4]! * c[1]! + m[8]! * c[2]! + m[12]!, m[1]! * c[0]! + m[5]! * c[1]! + m[9]! * c[2]! + m[13]!, m[2]! * c[0]! + m[6]! * c[1]! + m[10]! * c[2]! + m[14]!, r * scale * 1.5 + 1);
+      }
       if (o?.shines ?? true) bake.addMesh(mesh, matrix);
       placed.set(key, { key, group, mesh, matrix, slot });
       return slot;

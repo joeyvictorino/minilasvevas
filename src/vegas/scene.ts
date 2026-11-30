@@ -38,6 +38,8 @@ export interface BuildOptions {
   landmarks?: (stage: Stage, occ: Occupancy, claims: Occupancy) => void;
   /** Called between the steps of the build, with how far along it is (0 to 1), so a page can show progress. */
   progress?: (done: number, what: string) => void;
+  /** Leave out the city's own buildings and blocks (the workbench does, to look at one landmark on its site). */
+  bare?: boolean;
 }
 
 /**
@@ -78,12 +80,14 @@ export function* buildDiorama(stage: Stage, opts: BuildOptions): Generator<void,
   opts.landmarks?.(stage, occ, claims);
   yield;
 
-  step(0.62, 'the skyline');
-  for (const [tile, mesh] of buildGenericBuildings(occ, (x, z) => claims.at(x, z))) stage.put(`city:${tile}`, `buildings:${tile}`, mesh);
-  yield;
-  step(0.76, 'the neighbourhoods');
-  for (const [tile, mesh] of buildBlocks(occ, (x, z) => nearRoad.at(x, z))) stage.put(`city:${tile}`, `blocks:${tile}`, mesh);
-  yield;
+  if (!opts.bare) {
+    step(0.62, 'the skyline');
+    for (const [tile, mesh] of buildGenericBuildings(occ, (x, z) => claims.at(x, z))) stage.put(`city:${tile}`, `buildings:${tile}`, mesh);
+    yield;
+    step(0.76, 'the neighbourhoods');
+    for (const [tile, mesh] of buildBlocks(occ, (x, z) => nearRoad.at(x, z))) stage.put(`city:${tile}`, `blocks:${tile}`, mesh);
+    yield;
+  }
   step(0.9, 'aircraft at the gates');
   stage.put('airfield', 'parked', buildParkedAircraft(), { cull: false });
   yield;

@@ -21,6 +21,11 @@ export class PoolMesh {
   private geometry = new THREE.BufferGeometry();
   private generation = -1;
   private readonly views: THREE.Mesh[] = [];
+  /**
+   * Where the pool's geometry really is, when its vertices are placed by slots (their own positions
+   * are then in some other space, and the pool's own bounds mean nothing): given by whoever placed them.
+   */
+  private placed: THREE.Sphere | null = null;
 
   constructor(material: THREE.Material, overlayMaterial: THREE.Material, private readonly cull: boolean) {
     this.mesh = new THREE.Mesh(this.geometry, material);
@@ -30,6 +35,12 @@ export class PoolMesh {
       m.frustumCulled = cull;
       m.visible = false;
     }
+  }
+
+  /** Says where the pool's geometry is on the table (a sphere holding all of it), for culling; it only ever grows. */
+  bound(x: number, y: number, z: number, radius: number): void {
+    const s = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
+    this.placed = this.placed ? this.placed.union(s) : s;
   }
 
   /** Another mesh on the same geometry, for a pass with its own material. The caller shows and hides it. */
@@ -87,11 +98,16 @@ export class PoolMesh {
     this.mesh.visible = live && pool.solidEntries > 0;
     this.overlay.visible = live && pool.beamEntries > 0;
     if (this.cull && live) {
-      // Generous: palms sway a little outside their rest bounds.
-      const { min, max } = pool;
       const sphere = (this.geometry.boundingSphere ??= new THREE.Sphere());
-      sphere.center.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
-      sphere.radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 + 2;
+      if (this.placed) {
+        sphere.copy(this.placed);
+        sphere.radius += 1;
+      } else {
+        // Generous: palms sway a little outside their rest bounds.
+        const { min, max } = pool;
+        sphere.center.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
+        sphere.radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 + 2;
+      }
     }
     return changed;
   }

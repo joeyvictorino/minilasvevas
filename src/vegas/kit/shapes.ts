@@ -122,6 +122,16 @@ export function arcBand(cx: number, cz: number, radius: number, thickness: numbe
   return [...outer, ...inner.reverse()];
 }
 
+/**
+ * A plate standing upright: an outline drawn in the plane that faces +Z ([x, y] points, y up), given a
+ * thickness from z0 to z1. A sign's board, a star, a gable, the side of anything cut from a sheet.
+ */
+export function plate(b: MeshBuilder, outline: readonly (readonly [number, number])[], z0: number, z1: number): void {
+  // Extruding works on the ground plane and upward; turned a quarter about X, "up" becomes "toward +z"
+  // and the outline's second coordinate becomes height (negated: the turn carries +z to −y).
+  b.at(rotationX(Math.PI / 2), () => b.extrude(outline.map(([x, y]) => [x, -y] as [number, number]), z0, z1));
+}
+
 /** A flat panel standing upright, facing +Z, its foot's middle at the origin: a sign's face. Front only unless `back`. */
 export function panel(b: MeshBuilder, w: number, h: number, opts: { y?: number; z?: number; back?: boolean } = {}): void {
   const y = opts.y ?? 0, z = opts.z ?? 0;

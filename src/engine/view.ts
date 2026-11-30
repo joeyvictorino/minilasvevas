@@ -576,6 +576,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
           g.pool.pool.clear();
           if (g.ground) groundStale = true;
         },
+        bound: (x, y, z, radius) => g.pool.bound(x, y, z, radius),
       };
     },
     slot(o): SlotHandle {

@@ -108,6 +108,11 @@ export interface Group {
   put(key: string, mesh: MeshData, slot?: number): void;
   remove(key: string): void;
   clear(): void;
+  /**
+   * Says where the group's geometry is on the table (a sphere holding it), for leaving it out when off
+   * screen. Needed when its meshes are placed by slots: their own vertices are then in their own space.
+   */
+  bound(x: number, y: number, z: number, radius: number): void;
 }
 
 /** One thing that can move: a matrix and four free numbers, read by every vertex put with its slot. */

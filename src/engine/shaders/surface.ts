@@ -478,6 +478,8 @@ void main(){
   float s = toneOf(n);
   bool top = n.y > 0.9;
   bool side = abs(n.y) < 0.5;
+  // A wall that leans (a pyramid's face, a tapered tower) is still a wall to the patterns that draw windows.
+  bool wallish = abs(n.y) < 0.8;
   // The horizontal direction along this face, and the coordinate along it.
   vec2 tang = length(n.xz) > 0.05 ? normalize(vec2(-n.z, n.x)) : vec2(1.0, 0.0);
   float along = abs(n.x) > abs(n.z) ? vW.z : vW.x;
@@ -781,7 +783,7 @@ void main(){
     } else if (pat == 30) {
       // ── windows: a hotel wall. Rows of windows in a wall of the surface's colour; at night, rooms.
       //    edge picks the building: 1 ribbons of glass, 2 tall narrow bays, 3 a big square grid.
-      if (side) {
+      if (wallish) {
         float style = vEdge < 7.5 ? floor(vEdge + 0.5) : 0.0;
         vec2 cell = style < 0.5 ? vec2(0.115, 0.15) : (style < 1.5 ? vec2(0.6, 0.15) : (style < 2.5 ? vec2(0.085, 0.3) : vec2(0.22, 0.22)));
         vec2 lo = style < 0.5 ? vec2(0.2, 0.26) : (style < 1.5 ? vec2(0.02, 0.3) : (style < 2.5 ? vec2(0.24, 0.1) : vec2(0.12, 0.14)));
@@ -808,7 +810,7 @@ void main(){
       // ── curtain: a wall of glass in the surface's colour. Bands of reflected sky by day; at night
       //    the tower goes dark and its rooms show through, dimmer than a plain window's.
       hatchable = 0.25;
-      if (side) {
+      if (wallish) {
         vec2 cell = vec2(0.19, 0.15);
         vec3 lod = wallLod(cell);
         vec2 g = wall / (cell * exp2(lod.x));

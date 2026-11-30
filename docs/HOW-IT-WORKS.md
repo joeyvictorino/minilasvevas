@@ -36,8 +36,8 @@ every city game, applied to a real city.
 and aircraft in the same place. Heights are 1.29 times true; the mountains, 15 to 30 km away in life, are
 drawn in to the rim, as a model-maker would.
 
-The whole map ships inside the JavaScript as packed integers (tenths of a metre, delta-coded): about three
-quarters of the 3.2 MB bundle, which is 1.1 MB over the wire.
+The whole map ships inside the JavaScript as packed integers (tenths of a metre, delta-coded): about two
+thirds of the 3 MB bundle, which is 1 MB over the wire.
 
 ## 2. One shader paints everything
 

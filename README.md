@@ -4,6 +4,8 @@
 the real sky over the city right now, with the aircraft that are really overhead. It is drawn live in the
 browser, frame by frame, from a map: no server, no tracking, nothing pre-rendered.
 
+### See it live: **[mini-las-vegas.pages.dev](https://mini-las-vegas.pages.dev)**
+
 ![Day turning to night over the Strip](docs/timelapse.gif)
 
 [How it works](docs/HOW-IT-WORKS.md) · [Credits](CREDITS.md) · made for the **World Affairs Council of Las
@@ -55,8 +57,12 @@ Cloudflare Pages, Netlify, an S3 bucket, a kiosk's local web server), at a domai
 There is no server side.
 
 Build with the address it will live at, `SITE_URL=https://example.org/las-vegas/ npm run build`, and links
-to it unfurl with a picture and a title (`public/og.png`). `.github/workflows/pages.yml` publishes to GitHub
-Pages that way: set Settings → Pages → Source to "GitHub Actions" and run the workflow.
+to it unfurl with a picture and a title (`public/og.png`).
+
+The copy at mini-las-vegas.pages.dev is on Cloudflare Pages, which builds this branch each time it is
+pushed (`npm run build`, output `dist`, with `SITE_URL` set in the project's settings). There is also a
+workflow for GitHub Pages, `.github/workflows/pages.yml`, not in use: to use it, set Settings → Pages →
+Source to "GitHub Actions" and run it.
 
 ### Options in the address
 
@@ -172,15 +178,16 @@ running all day.
 the request through) the table shows a simulated pattern of typical traffic and says so plainly, in the
 plate at the corner and in every aircraft's panel. It invents no flight numbers.
 
-> **To check before you publish.** The live request could not be tested from the machine this was built
-> on (OpenSky drops connections from cloud data centres), so whether browsers are allowed to call it
-> directly from your site is unverified. Open the published page and look at the plate in the corner: "Live · OpenSky
-> Network" means it works. If it stays on "Simulated traffic", use the relay.
+> **Check this on the published page.** The live request could not be tested from the machine this was
+> built on: the OpenSky Network does not answer data centres, and that machine is in one. A visitor's
+> browser at home or at work is the kind of address it does answer. Open the published page and look at
+> the plate in the corner: "Live · OpenSky Network" means it works; "Simulated traffic" means that browser
+> was refused, and the page is saying so.
 
-**The relay** (`tools/relay/worker.js`) is a small Cloudflare Worker, not deployed for you, that asks
-OpenSky on the page's behalf: it fixes cross-origin refusals, lets any number of visitors share one request
-every ten seconds, and can sign in with an OpenSky account for ten times the allowance. Build the site with
-`VITE_AIR_URL=https://your-relay.example.workers.dev npm run build` to use it. Instructions are at its head.
+**A relay** (`tools/relay/worker.js`) is in the repository and is not used. It is a Cloudflare Worker that
+would ask once for all visitors. It was deployed and tried: from Cloudflare's network none of the open
+aircraft services could be reached (OpenSky and adsb.lol timed out, adsb.fi answered 403), so it was taken
+down again. Its header says what it would need.
 
 ## Where things are
 

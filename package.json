@@ -1,0 +1,32 @@
+{
+  "name": "mini-las-vegas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A hand-drawn, living miniature of Las Vegas for the World Affairs Council of Las Vegas. Non-commercial, educational.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run test",
+    "shots": "node tools/shots.mjs",
+    "geodata": "node tools/geodata.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/three": "^0.187.0",
+    "typescript": "~6.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

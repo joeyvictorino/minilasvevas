@@ -64,22 +64,30 @@ interface Range {
   gap?: [number, number];
 }
 
-/** One peak: a faceted, lopsided cone with a shoulder, so its ridges are drawn as a hand would stroke them. */
-function peak(b: MeshBuilder, seed: number, x: number, z: number, radius: number, height: number, color: string, snow: boolean): void {
+/**
+ * One mountain: a faceted, lopsided mass with a shoulder, longer along the range than across it (a
+ * ridge, not a tent), so its edges are drawn as a hand would stroke them. `axis` is the way the range
+ * runs there, as an angle about the vertical.
+ */
+function peak(b: MeshBuilder, seed: number, x: number, z: number, radius: number, height: number, color: string, snow: boolean, axis = 0): void {
   const r = (...p: (string | number)[]): number => rand(seed, ...p);
-  const sides = 6 + Math.floor(r('n') * 3);
+  const sides = 8 + Math.floor(r('n') * 3);
   const turn = r('turn') * Math.PI * 2;
-  const lean: [number, number] = [(r('lx') - 0.5) * radius * 0.5, (r('lz') - 0.5) * radius * 0.5];
-  const shoulderAt = 0.42 + r('sh') * 0.2;
+  const long = 1.45 + r('long') * 0.7, wide = 0.82;
+  const ca = Math.cos(axis + (r('ax') - 0.5) * 0.5), sa = Math.sin(axis + (r('ax') - 0.5) * 0.5);
+  /** A point of the mountain's own plan (u along the ridge, v across it) on the table. */
+  const lay = (u: number, y: number, v: number): [number, number, number] => [u * long * ca - v * wide * sa, y, u * long * sa + v * wide * ca];
+  const lean: [number, number] = [(r('lx') - 0.5) * radius * 0.7, (r('lz') - 0.5) * radius * 0.3];
+  const shoulderAt = 0.46 + r('sh') * 0.2;
   const base: [number, number, number][] = [], mid: [number, number, number][] = [];
   for (let i = 0; i < sides; i++) {
-    const a = turn + (i / sides) * Math.PI * 2 + (r('a', i) - 0.5) * 0.5;
+    const a = turn + (i / sides) * Math.PI * 2 + (r('a', i) - 0.5) * 0.4;
     const rr = radius * (0.78 + r('r', i) * 0.44);
-    base.push([Math.cos(a) * rr, 0, Math.sin(a) * rr]);
-    const mr = rr * (0.42 + r('m', i) * 0.22);
-    mid.push([lean[0] * shoulderAt + Math.cos(a) * mr, height * (shoulderAt + (r('my', i) - 0.5) * 0.16), lean[1] * shoulderAt + Math.sin(a) * mr]);
+    base.push(lay(Math.cos(a) * rr, 0, Math.sin(a) * rr));
+    const mr = rr * (0.46 + r('m', i) * 0.2);
+    mid.push(lay(lean[0] * shoulderAt + Math.cos(a) * mr, height * (shoulderAt + (r('my', i) - 0.5) * 0.2), lean[1] * shoulderAt + Math.sin(a) * mr));
   }
-  const top: [number, number, number] = [lean[0], height, lean[1]];
+  const top = lay(lean[0], height, lean[1]);
   b.at(translation(x, 0, z), () => {
     b.with({ color, pattern: PATTERN.rock, ink: 'rock' }, () => {
       for (let i = 0; i < sides; i++) {
@@ -111,13 +119,15 @@ export function buildMountains(snow: boolean): MeshData {
   const W = SLAB.minX, E = SLAB.maxX, N = SLAB.minZ, S = SLAB.maxZ;
   const ranges: Range[] = [
     // West: the Spring Mountains, highest in the north-west (Mount Charleston), red foothills in the middle (Red Rock).
-    { along: [[CITY.minX - 3.2, N + 9], [CITY.minX - 3.4, -18], [CITY.minX - 3.0, 22], [CITY.minX - 3.6, S - 14]], rows: 3, step: [-2.7, 0], height: 5.6, rock: PALETTE.rock, foot: PALETTE.rockRed, snowAbove: 4.6 },
+    { along: [[CITY.minX - 3.2, N + 9], [CITY.minX - 3.4, -18], [CITY.minX - 3.0, 22], [CITY.minX - 3.6, S - 14]], rows: 3, step: [-2.7, 0], height: 3.7, rock: PALETTE.rock, foot: PALETTE.rockRed, snowAbove: 3.05 },
     // North: the Sheep Range and Gass Peak.
-    { along: [[W + 12, CITY.minZ - 3.0], [-6, CITY.minZ - 3.4], [E - 11, CITY.minZ - 2.8]], rows: 3, step: [0, -2.4], height: 4.4, rock: PALETTE.rockViolet, foot: PALETTE.rockPale, snowAbove: 0 },
-    // East: Frenchman Mountain and Sunrise Mountain.
-    { along: [[CITY.maxX + 2.8, N + 9], [CITY.maxX + 3.1, -10], [CITY.maxX + 2.7, 30], [CITY.maxX + 3.0, S - 9]], rows: 2, step: [2.6, 0], height: 3.6, rock: PALETTE.rock, foot: PALETTE.rockPale, snowAbove: 0 },
+    { along: [[W + 12, CITY.minZ - 3.0], [-6, CITY.minZ - 3.4], [E - 11, CITY.minZ - 2.8]], rows: 3, step: [0, -2.4], height: 2.9, rock: PALETTE.rockViolet, foot: PALETTE.rockPale, snowAbove: 0 },
+    // East: Frenchman Mountain and Sunrise Mountain. They end north of the airport's latitude: to the
+    // south-east the valley is open (toward Henderson, Boulder City and the dam), and that is the way
+    // the aircraft come in to the east-west runways.
+    { along: [[CITY.maxX + 2.8, N + 9], [CITY.maxX + 3.1, -10], [CITY.maxX + 2.7, 16], [CITY.maxX + 3.0, 36]], rows: 2, step: [2.6, 0], height: 2.4, rock: PALETTE.rock, foot: PALETTE.rockPale, snowAbove: 0 },
     // South: the McCullough Range and the Sloan hills, low and dark, open where the interstate goes through.
-    { along: [[W + 6, CITY.maxZ + 2.2], [-4, CITY.maxZ + 2.6], [E - 8, CITY.maxZ + 2.2]], rows: 1, step: [0, 2.2], height: 2.1, rock: PALETTE.rockViolet, foot: PALETTE.rockViolet, snowAbove: 0, gap: [0.1, 0.38] },
+    { along: [[W + 6, CITY.maxZ + 2.2], [-4, CITY.maxZ + 2.6], [E - 8, CITY.maxZ + 2.2]], rows: 1, step: [0, 2.2], height: 1.6, rock: PALETTE.rockViolet, foot: PALETTE.rockViolet, snowAbove: 0, gap: [0.1, 0.38] },
   ];
   ranges.forEach((range, ri) => {
     const total = range.along.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - range.along[i - 1]![0], p[1] - range.along[i - 1]![1]) : 0), 0);
@@ -133,13 +143,14 @@ export function buildMountains(snow: boolean): MeshData {
         if (t < 0 || t > 1) continue;
         if (range.gap && t > range.gap[0] && t < range.gap[1]) continue;
         // Where along the line this peak stands.
-        let d = t * total, x = range.along[0]![0], z = range.along[0]![1];
+        let d = t * total, x = range.along[0]![0], z = range.along[0]![1], axis = 0;
         for (let i = 0; i + 1 < range.along.length; i++) {
           const a = range.along[i]!, c = range.along[i + 1]!;
           const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
           if (d <= len || i + 2 === range.along.length) {
             x = a[0] + ((c[0] - a[0]) * d) / len;
             z = a[1] + ((c[1] - a[1]) * d) / len;
+            axis = Math.atan2(c[1] - a[1], c[0] - a[0]);
             break;
           }
           d -= len;
@@ -149,13 +160,15 @@ export function buildMountains(snow: boolean): MeshData {
         // The west range is highest toward its northern end, where Charleston Peak is.
         const lift = ri === 0 ? 1.18 - 0.5 * t : 0.85 + 0.3 * Math.sin(t * Math.PI);
         const h = range.height * (0.3 + 0.7 * size) * lift * (0.72 + rand(seed, 'h') * 0.5);
-        const r = Math.min(radius * (0.8 + rand(seed, 'r') * 0.45), x - W - 0.4, E - x - 0.4, z - N - 0.4, S - z - 0.4);
-        if (r < 1.2) continue;
-        // Red Rock: the foothills of the middle of the west range are sandstone, red banded with cream.
+        // (A ridge is longer than it is wide: it must still stand wholly on the table.)
+        const r = Math.min(radius * (0.8 + rand(seed, 'r') * 0.45), (x - W - 0.4) / 1.6, (E - x - 0.4) / 1.6, (z - N - 0.4) / 1.6, (S - z - 0.4) / 1.6) * 0.82;
+        if (r < 0.9) continue;
+        // Red Rock: the foothills of the middle of the west range are sandstone, red banded with cream,
+        // and low: outcrops at the mountains' feet, not mountains.
         const redRock = ri === 0 && row === 0 && t > 0.3 && t < 0.62;
-        const color = row === 0 ? (redRock ? (rand(seed, 'c') < 0.3 ? PALETTE.rockCream : PALETTE.rockRed) : ri === 0 ? PALETTE.rockPale : range.foot) : range.rock;
+        const color = row === 0 ? (redRock ? (rand(seed, 'c') < 0.4 ? PALETTE.rockCream : PALETTE.rockRed) : ri === 0 ? PALETTE.rockPale : range.foot) : range.rock;
         const m = new MeshBuilder({ ink: `peak:${ri}:${row}:${k}`, soft: true });
-        peak(m, seed, 0, 0, r, h, color, snow && range.snowAbove > 0 && h > range.snowAbove);
+        peak(m, seed, 0, 0, r * (redRock ? 0.8 : 1), h * (redRock ? 0.55 : 1), color, snow && range.snowAbove > 0 && h > range.snowAbove, axis);
         out.add(m, compose(translation(x, 0, z), rotationY(0), scaling(1)));
       }
     }

@@ -1,8 +1,10 @@
-// The map's data (./map.json, made by tools/geodata.mjs from OpenStreetMap), unpacked into world units.
+// The map's data (./map.json and ./buildings.json, made by tools/geodata.mjs from OpenStreetMap),
+// unpacked into world units.
 //
 // Map data © OpenStreetMap contributors, available under the Open Database License:
 // https://www.openstreetmap.org/copyright (CREDITS.md).
 
+import rawBuildings from './buildings.json';
 import raw from './map.json';
 import type { Pt } from '../kit/paths';
 
@@ -44,7 +46,13 @@ interface RawMap {
   water: { n?: string; p: number[] }[];
   monorail: number[][];
   rail: number[][];
-  buildings: { n?: string; h?: number; l?: number; k: string; p: number[] }[];
+}
+
+/** ./buildings.json: every building of today's map, as [height m, storeys, kind, name (or -1), x0, z0, then steps] in thousandths of a unit. */
+interface RawBuildings {
+  names: string[];
+  kinds: string[];
+  buildings: number[][];
 }
 
 const pts = (p: readonly number[]): Pt[] => {
@@ -55,6 +63,18 @@ const pts = (p: readonly number[]): Pt[] => {
 const area = (a: { n?: string; p: number[] }): Area => ({ name: a.n ?? '', ring: pts(a.p) });
 
 const data = raw as unknown as RawMap;
+const town = rawBuildings as unknown as RawBuildings;
+
+function unpackBuilding(b: readonly number[]): Building {
+  const ring: Pt[] = [];
+  let x = 0, z = 0;
+  for (let i = 4; i + 1 < b.length; i += 2) {
+    x += b[i]!;
+    z += b[i + 1]!;
+    ring.push([x / 1000, z / 1000]);
+  }
+  return { name: b[3]! >= 0 ? (town.names[b[3]!] ?? '') : '', height: b[0]!, levels: b[1]!, kind: town.kinds[b[2]!] ?? '', ring };
+}
 
 export const MAP = {
   roads: data.roads.map((r): Road => ({ cls: r.c, name: r.n ?? '', oneway: r.o === 1, line: pts(r.p) })),
@@ -72,7 +92,8 @@ export const MAP = {
   water: data.water.map(area),
   monorail: data.monorail.map(pts),
   rail: data.rail.map(pts),
-  buildings: data.buildings.map((b): Building => ({ name: b.n ?? '', height: b.h ?? 0, levels: b.l ?? 0, kind: b.k, ring: pts(b.p) })),
+  /** Every building of today's map (some 28,000), named where the map names it. */
+  buildings: town.buildings.map(unpackBuilding),
 };
 
 // ── a little geometry for rings, shared by the builders ──

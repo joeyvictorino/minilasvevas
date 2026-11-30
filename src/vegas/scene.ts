@@ -1,17 +1,17 @@
-// Putting the diorama together: the table, the mountains, the roads, the airport, the green, the
-// landmarks, the city's real buildings and the ordinary blocks between them, in that order, each
-// marking the ground it takes so that what comes after builds round it.
+// Putting the diorama together: the table, the mountains, the roads, the airport, the green, and
+// then the city's buildings, which are the supplied city model (./buildings.ts): first the ones that
+// make up a landmark, each landmark a group of its own, then all the rest by tile.
 
 import type { CameraLimits } from '@/engine/camera';
 import type { Stage } from '@/engine/stage';
 import type { ViewOptions } from '@/engine/api';
 import { buildAirfield, buildParkedAircraft } from './airport';
-import { buildBlocks } from './blocks';
-import { buildGenericBuildings } from './buildings';
+import { buildCityTiles, gatherBuildings } from './buildings';
 import { earthMask, EARTH_HEIGHT, EARTH_WIDTH } from './data/earth';
 import { GROUND, SLAB } from './geo';
 import { buildGreen } from './green';
-import { createOccupancy, type Occupancy } from './kit/occupancy';
+import { createOccupancy } from './kit/occupancy';
+import { buildLandmarks, type Landmarks } from './landmarks';
 import { VIEW_PALETTE } from './palette';
 import { buildRoads, roadFootprints } from './roads';
 import { buildGround, buildMountains } from './terrain';
@@ -30,69 +30,58 @@ export const TABLE: Pick<ViewOptions, 'limits' | 'slab' | 'ground' | 'palette'> 
 export interface BuildOptions {
   /** The high peaks wear snow (late autumn to spring in Las Vegas). */
   snow: boolean;
-  /**
-   * Builds the landmarks. Called once the ground, roads and airport are down: it marks the ground
-   * each landmark claims (in `claims`, so that no generic building is raised there, and in `occ`, so
-   * that no ordinary block is) and puts their models on the stage. Left out, the table has none.
-   */
-  landmarks?: (stage: Stage, occ: Occupancy, claims: Occupancy) => void;
   /** Called between the steps of the build, with how far along it is (0 to 1), so a page can show progress. */
   progress?: (done: number, what: string) => void;
-  /** Leave out the city's own buildings and blocks (the workbench does, to look at one landmark on its site). */
-  bare?: boolean;
+  /** Only these landmarks, and none of the rest of the city's buildings (the workbench does, to look at one place). */
+  only?: readonly string[];
 }
 
 /**
  * Builds the whole table onto the stage. It is a generator: each `yield` is a moment at which the
- * page may draw a frame (a loading line that moves) before the next piece is built.
+ * page may draw a frame (a loading line that moves) before the next piece is built. It returns the
+ * landmarks, for the pointer and the labels.
  */
-export function* buildDiorama(stage: Stage, opts: BuildOptions): Generator<void, void, void> {
+export function* buildDiorama(stage: Stage, opts: BuildOptions): Generator<void, Landmarks, void> {
   const step = (done: number, what: string): void => opts.progress?.(done, what);
   const occ = createOccupancy();
   stage.view.setEarth(earthMask(), EARTH_WIDTH, EARTH_HEIGHT);
 
-  step(0.02, 'the desert');
+  step(0.03, 'the desert');
   stage.put('ground', 'ground', buildGround(), { cull: false });
   yield;
-  step(0.08, 'the mountains');
+  step(0.1, 'the mountains');
   stage.put('mountains', 'mountains', buildMountains(opts.snow), { cull: false });
   yield;
 
-  step(0.14, 'the roads');
+  step(0.18, 'the streets');
   stage.put('roads', 'roads', buildRoads(), { cull: false });
-  // Roads take their ground; and a second picture, of what is beside a main road, says where shops go.
-  const nearRoad = createOccupancy();
-  for (const r of roadFootprints()) {
-    occ.line(r.line, r.half + 0.05);
-    nearRoad.line(r.line, r.half + 0.55);
-  }
+  for (const r of roadFootprints()) occ.line(r.line, r.half + 0.05);
   yield;
 
-  step(0.24, 'the airport');
+  step(0.28, 'the airport');
   stage.put('airfield', 'airfield', buildAirfield(occ), { cull: false });
   yield;
-  step(0.32, 'parks and water');
+  step(0.36, 'parks and water');
   stage.put('green', 'green', buildGreen(occ), { cull: false });
   yield;
 
-  step(0.4, 'the landmarks');
-  const claims = createOccupancy();
-  opts.landmarks?.(stage, occ, claims);
+  step(0.44, 'the city');
+  gatherBuildings();
   yield;
-
-  if (!opts.bare) {
-    step(0.62, 'the skyline');
-    for (const [tile, mesh] of buildGenericBuildings(occ, (x, z) => claims.at(x, z))) stage.put(`city:${tile}`, `buildings:${tile}`, mesh);
-    yield;
-    step(0.76, 'the neighbourhoods');
-    for (const [tile, mesh] of buildBlocks(occ, (x, z) => nearRoad.at(x, z))) stage.put(`city:${tile}`, `blocks:${tile}`, mesh);
+  step(0.52, 'the landmarks');
+  const landmarks = buildLandmarks(stage, opts.only);
+  yield;
+  if (!opts.only) {
+    step(0.7, 'the skyline');
+    for (const [tile, mesh] of buildCityTiles()) stage.put(`city:${tile}`, `buildings:${tile}`, mesh);
     yield;
   }
-  step(0.9, 'aircraft at the gates');
+  step(0.88, 'aircraft at the gates');
   stage.put('airfield', 'parked', buildParkedAircraft(), { cull: false });
   yield;
 
-  step(0.96, 'the lights');
+  step(0.95, 'the lights');
   stage.finish();
   step(1, 'done');
+  return landmarks;
 }

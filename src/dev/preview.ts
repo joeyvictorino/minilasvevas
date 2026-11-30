@@ -2,9 +2,9 @@
 // test scene, at any hour. Not part of the built site. It is how the models are looked at while they
 // are made, and what tools/shots.mjs photographs.
 //
-//   ?model=bellagio        that landmark on its site: the ground, roads and water of the real map
+//   ?place=bellagio        that landmark on its site: the ground, roads and water of the real map
 //                          round it, without the rest of the city (add &city=1 for all of it)
-//   ?scene=city            the whole table, every landmark
+//   ?scene=city            the whole table
 //   ?scene=sink            the renderer's test scene
 //   ?t=21.5                the hour in Las Vegas to show (default: now)
 //   ?yaw= ?pitch= ?zoom=   the camera;  ?x= ?z= what it looks at (default: the model)
@@ -22,9 +22,10 @@ import { createView } from '@/engine/view';
 import { momentAt } from '@/sky/clock';
 import { vegasAtHours } from '@/sky/vegasTime';
 import { earthMask, EARTH_HEIGHT, EARTH_WIDTH } from '@/vegas/data/earth';
-import { buildLandmarks, MODELS, placeOf, type Landmarks } from '@/vegas/landmarks';
+import type { Landmarks } from '@/vegas/landmarks';
 import { VIEW_PALETTE } from '@/vegas/palette';
 import { buildDiorama, TABLE } from '@/vegas/scene';
+import { PLACED_SITES } from '@/vegas/sites';
 import { kitchenSink } from './kitchen-sink';
 
 const params = new URLSearchParams(location.search);
@@ -34,12 +35,12 @@ const num = (name: string, fallback: number): number => {
 };
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
-const modelId = params.get('model');
+const modelId = params.get('place') ?? params.get('model');
 const scene = modelId ? 'city' : (params.get('scene') ?? 'sink');
 const city = scene === 'city';
-const model = modelId ? MODELS.find((m) => m.id === modelId) : undefined;
-if (modelId && !model) document.getElementById('note')!.textContent = `no model '${modelId}': there are ${MODELS.map((m) => m.id).join(', ')}`;
-const at = model ? placeOf(model) : { x: 0, z: 0 };
+const model = modelId ? PLACED_SITES.find((m) => m.id === modelId) : undefined;
+if (modelId && !model) document.getElementById('note')!.textContent = `no place '${modelId}': there are ${PLACED_SITES.map((m) => m.id).join(', ')}`;
+const at = model ?? { x: 0, z: 0 };
 const ground = city ? TABLE.ground : { x0: -30, z0: -30, size: 60, top: 40, range: 45 };
 const zoom = params.has('span') ? ZOOM_SPAN / num('span', 10) : num('zoom', model ? 10 : city ? 0.75 : 2.2);
 const view = createView(canvas, {
@@ -58,13 +59,14 @@ view.setEarth(earthMask(), EARTH_WIDTH, EARTH_HEIGHT);
 const stage = createStage(view, ground, city ? 640 : 384);
 let landmarks: Landmarks | null = null;
 if (city) {
-  const wanted = model && !params.has('all') ? [model] : MODELS;
-  const steps = buildDiorama(stage, {
-    snow: true,
-    bare: !!model && !params.has('city'),
-    landmarks: (s, occ, claims) => (landmarks = buildLandmarks(s, occ, claims, wanted)),
-  });
-  for (const _ of steps) void _;
+  const steps = buildDiorama(stage, { snow: true, ...(model && !params.has('city') ? { only: [model.id] } : {}) });
+  for (;;) {
+    const s = steps.next();
+    if (s.done) {
+      landmarks = s.value;
+      break;
+    }
+  }
 } else {
   kitchenSink(stage);
   stage.finish();

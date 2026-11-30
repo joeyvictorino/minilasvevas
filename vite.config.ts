@@ -14,7 +14,8 @@ export default defineConfig({
   preview: { host: '127.0.0.1' },
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 1200,
+    // (One chunk, and a large one: two thirds of it is the map itself, 28,000 building outlines.)
+    chunkSizeWarningLimit: 3600,
     rollupOptions: {
       input: {
         app: fileURLToPath(new URL('./index.html', import.meta.url)),

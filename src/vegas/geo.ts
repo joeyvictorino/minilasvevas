@@ -6,8 +6,8 @@
 // on final approach lines up with the runway that is drawn, and the Sphere is as far from the
 // Venetian as it really is.
 //
-// What is NOT to scale is height (buildings stand `HEIGHT_SCALE` times taller than life, as the
-// supplied city model has them), the width of roads, and the ring of mountains round the edge, which
+// What is NOT to scale is height (buildings stand `HEIGHT_SCALE` times taller than life, as a
+// diorama's often do, so that the skyline reads from above), the width of roads, and the ring of mountains round the edge, which
 // in life stand ten to thirty kilometres off and here are drawn in to the table's rim.
 
 /** The middle of the table: a point a little east of the Strip, between Flamingo Road and Sands Avenue. */
@@ -15,10 +15,9 @@ export const ORIGIN = { lat: 36.122, lon: -115.154 } as const;
 /** Metres to a world unit. */
 export const METRES_PER_UNIT = 100;
 /**
- * World units to a metre of real height: buildings are drawn this much taller than the map's scale.
- * It is the supplied city model's own proportion (src/vegas/data/citymodel.ts): that file's heights
- * are 1.6 times life, against a ground plan in Web Mercator metres, which at this latitude is 1.238
- * times life. 1.6 / 1.238 keeps every building exactly the shape the model gives it.
+ * World units to a metre of real height: buildings are drawn this much taller than the map's scale,
+ * about 1.29 times. (The figure is that of city models made from this map with the usual tools, whose
+ * heights are 1.6 times life over a ground plan in Web Mercator metres, 1.238 times life at this latitude.)
  */
 export const HEIGHT_SCALE = 1.6 / 1.2377;
 

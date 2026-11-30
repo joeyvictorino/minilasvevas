@@ -8,19 +8,21 @@ repository.)
 
 ## 1. The map
 
-**Buildings.** About 28,000 building outlines, each with a height, stand where they really are.
+**Buildings.** About 28,000 building outlines, each with a height, stand where they really are. All of
+them come from OpenStreetMap through the Overpass API (`tools/geodata.mjs`).
 
-- The Strip corridor began as a 3D city model (an OpenStreetMap export made with Blender and BlenderGIS in
-  2021: 3,644 prisms in an OBJ file with no names and no stated origin). `tools/citymodel.mjs` reduces it to
-  what it holds: an outline and a height per building. Its coordinates turned out to be Web Mercator metres
-  measured from an origin the file does not give. The origin was found by letting model vertices and the
-  nodes of today's OpenStreetMap vote on the offset between them: 2,955 pairs agree to within half a metre.
-- Everything the model lacks (Downtown, the airport, 20,000 houses, what has been built since 2021) comes
-  from OpenStreetMap through the Overpass API (`tools/geodata.mjs`).
 - Nine buildings in ten have no recorded height. They get one from what they are and how much ground they
-  cover (`guessHeight` in `src/vegas/buildings.ts`); the page says so in its README rather than pretend.
-- Each building takes the name of the building at that spot on today's map. That is how a click knows it
-  is on the Wynn, and why the Wynn is bronze.
+  cover (`guessHeight` in `src/vegas/buildings.ts`); the page says so rather than pretend.
+- The skyline's real heights come from *building parts*. Where volunteers have mapped a resort in three
+  dimensions, each tower and wing is an outline of its own, with its own height, inside the resort's
+  outline: about 460 of them on this table. The parts are what stand there. The outline under them is
+  drawn as the low floor they rise from, or left out if they cover it; an outline as tall as its own
+  towers is the towers' height written on the whole resort, and would bury them, so it is not believed.
+- A tower takes the name of the outline it stands in. That is how a click knows it is on the Wynn, and
+  why the Wynn is bronze.
+- The High Roller is no building. The map gives the strip of ground under its rim and its height; the page
+  makes a wheel of that. Six other shapes that an outline pulled straight up cannot make (a pyramid, a
+  sphere, a tapering tower) are made the same way from the map's own building (`src/vegas/icons.ts`).
 
 **Streets.** The freeways and main streets are drawn wider than life so they read; about 1,800 smaller
 streets are drawn at their true width.

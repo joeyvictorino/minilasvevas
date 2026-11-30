@@ -1,21 +1,21 @@
 // The few shapes that a building outline pulled straight up cannot make.
 //
-// The city on the table is the supplied city model (src/vegas/buildings.ts), and a model of that kind
-// knows one shape: an outline with a flat top. Most of Las Vegas is that. A handful of its best-known
-// things are not, and the model has them as a block (the Luxor as a box 111 m tall, the High Roller
-// as a solid wall, the Eiffel Tower as a slab, the Strat as a square pillar) or, being of 2021, not at
-// all (Sphere). This file is that short list. Each entry takes the model's own building, keeps its
-// place, its outline and its height, and gives it its real form, as plainly as the model itself:
+// The city on the table is the map's buildings (src/vegas/buildings.ts), and a map knows one shape:
+// an outline with a flat top. Most of Las Vegas is that. A handful of its best-known things are not,
+// and pulled straight up from the map they are a block (the Luxor a box 111 m tall, the High Roller a
+// solid wall, the Eiffel Tower a slab, the Strat a square pillar, Sphere a drum). This file is that
+// short list. Each entry takes the map's own building, keeps its place, its outline and its height,
+// and gives it its real form, as plainly as the rest:
 //
-//   luxor          the model's box, as the pyramid it is; and its beam of light
-//   sphere         today's map's round outline, as a ball; all of it a screen
-//   high-roller    the model's wall, as a wheel, turning
-//   paris          the model's slab, as the tower that tapers
-//   strat          the model's pillar, as a shaft and a pod
+//   luxor          the map's square, as the pyramid it is; and its beam of light
+//   sphere         the map's round outline, as a ball; all of it a screen
+//   high-roller    the strip of ground under the wheel's rim, as the wheel, turning
+//   paris          the map's outline, as the tower that tapers
+//   strat          the map's outline, as a shaft and a pod
 //   bellagio       nothing changed: the fountains playing on the lake in front of it
-//   welcome-sign   not a building, so in no model: the sign, drawn larger than life
+//   welcome-sign   not a building, so not among the map's: the sign, drawn larger than life
 //
-// `ICONS.on = false` leaves every one of them out and shows the model exactly as it was supplied.
+// `ICONS.on = false` leaves every one of them out and shows the map's own blocks.
 
 import { FOUNTAIN_SHOW, fountainState, wheelAngle, type TableTime } from './shows';
 import type { Sky } from '@/engine/api';
@@ -30,7 +30,7 @@ import { NEON_COLORS, PALETTE } from './palette';
 import type { PlacedSite } from './sites';
 
 export const ICONS = {
-  /** false: the supplied model and nothing else. */
+  /** false: the map's buildings and nothing else. */
   on: true,
 };
 
@@ -44,9 +44,9 @@ export interface IconPart {
 
 export interface IconContext {
   site: PlacedSite;
-  /** The model's buildings on this landmark's ground. */
+  /** The map's buildings on this landmark's ground. */
   buildings: readonly CityBuilding[];
-  /** Says that a building of the model is stood in for by a shape made here: it is then not raised. */
+  /** Says that one of the map's buildings is stood in for by a shape made here: it is then not raised. */
   replace(b: CityBuilding): void;
   /** A fresh builder whose ink groups belong to this landmark. Build in the table's own coordinates. */
   mesh(name: string): MeshBuilder;
@@ -86,7 +86,7 @@ function longAxis(ring: readonly (readonly [number, number])[]): number {
 }
 
 const REGISTRY: Record<string, Icon> = {
-  // ── Luxor: four faces of dark glass from the model's own square to a point at the model's own height
+  // ── Luxor: four faces of dark glass from the map's own square to a point at the map's own height
   luxor(ctx) {
     const box = pickBuilding(ctx, (b) => b.metres > 80 && b.area > 2);
     if (!box) return;
@@ -145,7 +145,7 @@ const REGISTRY: Record<string, Icon> = {
     ctx.crown = [cx, cy + R, cz];
   },
 
-  // ── the High Roller: a wheel 158 m across where the model has a wall, standing along the same line and to the same height
+  // ── the High Roller: a wheel 158 m across over the strip of ground the map gives under its rim, along the same line and to the map's height
   'high-roller'(ctx) {
     const slab = pickBuilding(ctx, (b) => b.metres > 140);
     if (!slab) return;
@@ -194,7 +194,7 @@ const REGISTRY: Record<string, Icon> = {
     ctx.crown = [cx, hub + R, cz];
   },
 
-  // ── Paris: the Eiffel Tower's half-size copy, on the model's own outline and to its own height
+  // ── Paris: the Eiffel Tower's half-size copy, on the map's own outline and to its own height
   paris(ctx) {
     const slab = pickBuilding(ctx, (b) => /Eiffel/i.test(b.name) || (b.metres > 150 && b.area < 0.8));
     if (!slab) return;
@@ -233,7 +233,7 @@ const REGISTRY: Record<string, Icon> = {
     ctx.crown = [cx, H, cz];
   },
 
-  // ── the Strat: a shaft on three legs, the pod, the mast, to the model's own 350 m
+  // ── the Strat: a shaft on three legs, the pod, the mast, to the map's own 350 m
   strat(ctx) {
     const pillar = pickBuilding(ctx, (b) => b.metres > 250);
     if (!pillar) return;
@@ -276,7 +276,7 @@ const REGISTRY: Record<string, Icon> = {
     ctx.crown = [cx, top, cz];
   },
 
-  // ── Bellagio: the buildings are the model's. The fountains play on the lake in front of them.
+  // ── Bellagio: the buildings are the map's. The fountains play on the lake in front of them.
   bellagio(ctx) {
     let lake: (typeof MAP.water)[number] | null = null;
     for (const w of MAP.water) if (/Fountains of Bellagio/i.test(w.name) && ctx.site.has(...ringCentre(w.ring)) && (!lake || w.ring.length > lake.ring.length)) lake = w;
@@ -337,7 +337,7 @@ const REGISTRY: Record<string, Icon> = {
     });
   },
 
-  // ── the Welcome sign: eight metres tall in life, and no building, so in no city model. Drawn about
+  // ── the Welcome sign: eight metres tall in life, and no building, so not among the map's. Drawn about
   //    six times life so that it can be found and read.
   'welcome-sign'(ctx) {
     const SIZE = 0.5;

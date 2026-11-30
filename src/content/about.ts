@@ -32,7 +32,7 @@ export const ABOUT: AboutSection[] = [
     title: 'What you are looking at',
     paragraphs: [
       'Mini Las Vegas is a model of the Las Vegas Valley, drawn as isometric pixel art in the manner of the city-building games of the late 1990s, made for the World Affairs Council of Las Vegas to introduce the city to visitors from around the world, and to show it afresh to the people who live here.',
-      'It is laid out on the real map. One unit of the table is 100 meters of ground, and every street, runway and building stands where it really is: some 28,000 buildings, each raised from its true outline, along the city’s real streets. The Strip corridor is a 3D city model supplied by the Council; beyond its edges, and where the city has changed since it was made, the table continues from today’s OpenStreetMap. Heights are drawn about 1.3 times taller than the map’s scale, as the city model has them. A few famous shapes that an outline cannot give (the pyramid, the Sphere, the great wheel) are drawn as they are, and the Welcome sign is drawn much larger than life so that it can be read. The mountains, which in life stand 10 to 30 miles away, are drawn in to the rim.',
+      'It is laid out on the real map. One unit of the table is 100 meters of ground, and every street, runway and building stands where it really is: some 28,000 buildings, each raised from its true outline, along the city’s real streets. All of them come from OpenStreetMap, the map of the world that its volunteers draw; where they have mapped a resort in three dimensions, each tower stands at its own height. Heights are drawn about 1.3 times taller than the map’s scale, as a model-maker would, so that the skyline reads. A few famous shapes that an outline cannot give (the pyramid, the Sphere, the great wheel) are drawn as they are, and the Welcome sign is drawn much larger than life so that it can be read. The mountains, which in life stand 10 to 30 miles away, are drawn in to the rim.',
       'Nothing here can be built, moved or removed. Like a museum model, it is there to be looked at: drag to move across it, scroll or pinch to come closer, and choose any landmark to read about it.',
     ],
   },
@@ -71,12 +71,6 @@ export interface Credit {
 }
 
 export const CREDITS: Credit[] = [
-  {
-    what: 'City model of the Las Vegas Strip corridor',
-    who: 'supplied by the World Affairs Council of Las Vegas',
-    url: 'https://www.openstreetmap.org/copyright',
-    note: 'The buildings of the Strip corridor come from a 3D city model (“Las Vegas, Nevada, USA”, an OpenStreetMap export made with Blender and the BlenderGIS add-on in July 2021). Its author and license are to be confirmed and credited here.',
-  },
   {
     what: 'littlecity.io',
     who: 'Derek Yao and contributors',

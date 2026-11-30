@@ -1,5 +1,5 @@
 // The ground each place stands on: for every landmark of src/content/places.ts, where it is and
-// which part of the table belongs to it. The buildings of the city model that stand on that ground
+// which part of the table belongs to it. The buildings of the map that stand on that ground
 // are the landmark: together they light up under the pointer and open its panel.
 //
 // A site is written in a frame of its own: its origin at a latitude and longitude, +z toward the

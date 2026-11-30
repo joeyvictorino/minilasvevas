@@ -1,5 +1,5 @@
 // Putting the diorama together: the table, the mountains, the roads, the airport, the green, and
-// then the city's buildings, which are the supplied city model (./buildings.ts): first the ones that
+// then the city's buildings, which are the map's (./buildings.ts): first the ones that
 // make up a landmark, each landmark a group of its own, then all the rest by tile.
 
 import type { CameraLimits } from '@/engine/camera';

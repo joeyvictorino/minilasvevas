@@ -106,31 +106,28 @@ and live aircraft in return. No code or imagery from Isometric NYC is used.
 
 ## What the table is made of
 
-**The buildings are a real city model.** The Strip corridor is the 3D city model supplied for the exhibit
-(`las-vegas-nevada-usa`, an OpenStreetMap export made with Blender and BlenderGIS in July 2021: 3,644
-buildings). `tools/citymodel.mjs` reads its OBJ file and keeps exactly what it holds, each building's outline
-and height (`src/vegas/data/citymodel.json`); the page raises the same shapes again and draws them in its
-own line. Three things are done to it, and no more (`src/vegas/buildings.ts`):
+**The buildings are OpenStreetMap's.** About 28,000 of them, each its real outline raised to a height
+(`src/vegas/buildings.ts`, from `src/vegas/data/buildings.json`). The map says three kinds of thing about
+height, and the page puts them together:
 
-1. *Names.* The model has none. Each building takes the name of the building at that spot on today's map,
-   which is how the Wynn is bronze and the MGM Grand green, and how a click knows which resort it is on.
-2. *Heights corrected since.* Where today's map gives the same building a different height, today's is
-   used. One tower that both have at its half-built height of 2021, Resorts World, is put right by hand.
-   A building whose height nobody recorded (nine in ten of the model's) is given one by the size of its
-   footprint; `BUILDINGS.plainHeights = 'model'` restores the file's own default of 20 m for all of them.
-3. *What is not in it.* The model stops north of the Strat and east of Paradise Road, and is of 2021. Outside
-   its edges (Downtown, the airport, the university) and for what has been built or mapped since
-   (Allegiant Stadium, Excalibur, 20,000 houses), the table continues the same plain way from today's
-   OpenStreetMap: about 28,000 building outlines in all (`src/vegas/data/buildings.json`). What has been
-   pulled down since (the Tropicana) is left out.
+1. *An outline*, sometimes with a height or a number of storeys, usually with neither. Nine in ten have
+   neither, and get a height from what they are and how much ground they cover (`guessHeight`).
+2. *Parts.* Where volunteers have mapped a resort in three dimensions, each tower and wing is an outline of
+   its own with its own height, inside the building's. Those are what stand there; the outline under them
+   is drawn as the low floor they rise from. This is where the skyline's real heights come from.
+3. *A name.* A tower takes its resort's name, which is how the Wynn is bronze and the MGM Grand green, and
+   how a click knows which resort it is on.
+
+What has been pulled down (the Tropicana) is not on the map and so not on the table; what is being built
+and has not opened (the Athletics' ballpark, Hard Rock's guitar tower) is left out.
 
 **Seven things are not buildings pulled straight up**, and are drawn as what they are
 (`src/vegas/icons.ts`): the Luxor's pyramid and beam, Sphere, the High Roller's wheel, the Eiffel Tower, the
 Strat's shaft and pod, the fountains on the Bellagio's lake, and the Welcome sign. Each takes its place,
-outline and height from the model's own building where there is one. `ICONS.on = false` shows the model
-with none of them.
+outline and height from the map's own building where there is one. `ICONS.on = false` shows the map's
+plain blocks instead.
 
-**A landmark is a piece of ground** (`src/vegas/sites.ts`): the model's buildings standing on it light up
+**A landmark is a piece of ground** (`src/vegas/sites.ts`): the buildings standing on it light up
 together and open the same panel.
 
 **The streets and the ground are real too.** The freeways and main streets are drawn wider than life so
@@ -140,12 +137,13 @@ on a resort's own ground, a car park under and beside every other large building
 or a pool where the houses are, bare desert lots where there is nothing.
 
 **Everything is where it really is.** One unit is 100 m; `src/vegas/geo.ts` is the one projection that
-streets, runways, buildings and live aircraft all go through. Heights are 1.29 times the map's scale (the
-city model's own proportion). The mountains, 10 to 30 miles off in life, are drawn in to the rim.
+streets, runways, buildings and live aircraft all go through. Heights are 1.29 times the map's scale, as
+a model-maker would have them, so that the skyline reads. The mountains, 10 to 30 miles off in life, are
+drawn in to the rim.
 
-To refresh the map from OpenStreetMap, see the head of `tools/geodata.mjs` (it lists the Overpass queries,
-the smaller streets among them);
-to re-read the city model, `node tools/citymodel.mjs <path to the .obj>`.
+To refresh the map from OpenStreetMap, see the head of `tools/geodata.mjs`: it lists the Overpass queries
+(buildings, building parts, streets, the airport, green and water) and turns their answers into the two data
+files.
 
 ## The sky
 
@@ -195,7 +193,7 @@ src/ui/               the interface: panel, names on the map, time control, list
 src/sky/              Las Vegas time, the sun and moon, and what each hour looks like
 src/air/              aircraft: the feed, tracks, the far sky's projection, the stand-in pattern, the models
 src/vegas/            the table: projection, ground, streets, airport, buildings, landmarks, the seven shapes
-src/vegas/data/       the city model and the map, as data (generated; do not edit by hand)
+src/vegas/data/       the map, as data (generated by tools/geodata.mjs; do not edit by hand)
 src/engine/           the renderer, adapted from littlecity.io: surfaces, outlines, the pixel-art page, night, bloom, camera
 src/dev/, preview.html  a workbench for looking at one place or one hour (not part of the built site)
 tools/                the data tools, a headless photographer (shots.mjs, ui-shots.mjs), the relay
@@ -211,11 +209,9 @@ and motto are quoted from waclv.org. No logo file is included: to add the Counci
 
 ## Honest notes
 
-- **The city model's author and license are not recorded here.** The archive carries neither. It is credited
-  as "supplied by the Council" and marked "to be confirmed" in About and CREDITS.md: please fill in its source.
-- The model is of July 2021. Where the city has changed since, the table follows today's OpenStreetMap, which
-  is itself only as current as its volunteers: the Athletics' ballpark and Hard Rock's guitar tower, both
-  under construction, are not drawn.
+- The table is only as current and as complete as OpenStreetMap's volunteers have made it. Most buildings
+  have no recorded height and are given a likely one; the famous towers have theirs. The Athletics'
+  ballpark and Hard Rock's guitar tower, both under construction, are not drawn.
 - The facts in the panels were checked against public sources in November 2026 (`docs/SOURCES.md`). Figures
   such as visitor counts go out of date; a few claims that could not be confirmed were reworded or removed.
 - It was developed and photographed on a machine with no graphics card. Pixel art is light to draw (the

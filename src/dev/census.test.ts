@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { triangleCount } from '@/engine/mesh';
 import { buildAirfield, buildParkedAircraft } from '@/vegas/airport';
 import { buildCityTiles, gatherBuildings, isHome } from '@/vegas/buildings';
-import { CITY_MODEL } from '@/vegas/data/citymodel';
 import { buildGreen } from '@/vegas/green';
 import { createOccupancy } from '@/vegas/kit/occupancy';
 import { buildRoads } from '@/vegas/roads';
@@ -13,21 +12,30 @@ import { buildGround, buildMountains } from '@/vegas/terrain';
 describe('the table', () => {
   const all = gatherBuildings();
 
-  it('is the supplied city model, all of it that stands on the table and still stands in the city', () => {
-    const fromModel = all.filter((b) => b.source === 'model').length;
-    expect(CITY_MODEL.buildings.length).toBe(3644);
-    // (A handful are left out: the Tropicana's, pulled down in 2024.)
-    expect(fromModel).toBeGreaterThan(3600);
-    expect(fromModel).toBeLessThanOrEqual(3644);
+  it('is today\'s map, with the towers the map gives as parts', () => {
+    expect(all.length).toBeGreaterThan(25_000);
+    expect(all.some((b) => /Golden Nugget/i.test(b.name))).toBe(true);
+    // The resorts' towers are the map's building parts, at their own heights; the wheel is the map's too.
+    const tallest = (id: string): number => Math.max(0, ...all.filter((b) => b.place === id).map((b) => b.metres));
+    expect(tallest('resorts-world')).toBeGreaterThan(190);
+    expect(tallest('new-york-new-york')).toBeGreaterThan(140);
+    expect(tallest('treasure-island')).toBeGreaterThan(100);
+    expect(tallest('westgate')).toBeGreaterThan(100);
+    expect(tallest('high-roller')).toBeGreaterThan(150);
+    expect(tallest('hard-rock')).toBeGreaterThan(90);
   });
 
-  it('is filled in from today\'s map where the model has nothing, and not doubled where it has', () => {
-    const fill = all.filter((b) => b.source === 'map');
-    expect(fill.length).toBeGreaterThan(15_000);
-    // Downtown is outside the model: its towers come from the map.
-    expect(fill.some((b) => /Golden Nugget/i.test(b.name))).toBe(true);
-    // The Wynn is in the model: the map must not raise it a second time.
-    expect(fill.some((b) => /^Wynn Las Vegas$/i.test(b.name) && b.metres > 100)).toBe(false);
+  it('does not raise a resort\'s whole ground to the height of its towers', () => {
+    // (An outline with parts is the floor they stand on.)
+    for (const id of ['new-york-new-york', 'mgm-grand', 'bellagio', 'circus-circus', 'treasure-island']) {
+      const mine = all.filter((b) => b.place === id);
+      const top = Math.max(...mine.map((b) => b.metres));
+      expect(mine.filter((b) => b.area > 2 && b.metres > top * 0.8).length, id).toBe(0);
+    }
+  });
+
+  it('leaves out what is not built yet', () => {
+    expect(all.some((b) => /Guitar Tower|New Las Vegas Stadium/i.test(b.name))).toBe(false);
   });
 
   it('gives every landmark with buildings its buildings', () => {

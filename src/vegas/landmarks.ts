@@ -1,5 +1,5 @@
 // Landmarks: the places a visitor can choose. A landmark is not a model of its own: it is the
-// buildings of the city model that stand on its ground (src/vegas/sites.ts), put together in one
+// buildings of the map that stand on its ground (src/vegas/sites.ts), put together in one
 // group with a slot of its own, so that the pointer can light them up as one and a click on any of
 // them opens the same panel. The few shapes a pulled-up outline cannot make are added to their
 // landmark by ./icons.ts.
@@ -29,7 +29,7 @@ export interface Landmark {
   pick: { mesh: MeshData; matrix: Mat4Like }[];
   /** 0 to 1: lifted as under the pointer. */
   highlight(amount: number): void;
-  /** How many buildings of the city model it is made of. */
+  /** How many of the map's buildings it is made of. */
   buildings: number;
 }
 
@@ -59,7 +59,7 @@ export function buildLandmarks(stage: Stage, only?: readonly string[]): Landmark
     const pick: Landmark['pick'] = [];
     let parts = 0;
 
-    // What ./icons.ts has for this place: shapes of its own, and which of the model's buildings they stand in for.
+    // What ./icons.ts has for this place: shapes of its own, and which of the map's buildings they stand in for.
     const fixed = new MeshBuilder({ ink: site.id });
     const replaced = new Set<string>();
     const ctx: IconContext = {

@@ -37,27 +37,19 @@ aircraft, and it cannot match the generated tiles' hand-finished detail (see REA
 
 ## Data
 
-### The city model of the Strip corridor
-
-Supplied for this exhibit by the World Affairs Council of Las Vegas: a Wavefront OBJ named
-`las-vegas-nevada-usa`, exported from Blender 2.92 with the BlenderGIS add-on in July 2021, holding 3,644
-buildings (OpenStreetMap outlines pulled up to a height), the streets, and a base plane. The exhibit uses
-its buildings: `tools/citymodel.mjs` → `src/vegas/data/citymodel.json`.
-
-**Its author and license are not known to this repository and must be confirmed.** The archive carries no
-name and no license. If it was downloaded from a model library, its page will say who made it and on what
-terms it may be used; please add that here and in `src/content/about.ts`, and check that the terms allow
-this use. The data inside it is OpenStreetMap's (below), whatever the terms of the model as a whole.
-
 ### OpenStreetMap — © OpenStreetMap contributors
 
 <https://www.openstreetmap.org/copyright> · Open Database License (ODbL) 1.0
 
-Streets, building outlines and heights, names, the airport's taxiways, aprons and gates, golf courses,
-parks, water, the monorail and the railway (extracted through the Overpass API on 30 November 2026), and
-the contents of the city model above. `src/vegas/data/map.json`, `src/vegas/data/buildings.json` and
-`src/vegas/data/citymodel.json` are databases derived from OpenStreetMap and are offered under the same
-license; `tools/geodata.mjs` and `tools/citymodel.mjs` make them.
+Everything on the table that is a place: streets, building outlines, building parts and their heights,
+names, the airport's taxiways, aprons and gates, golf courses, parks, water, the monorail and the railway
+(extracted through the Overpass API on 30 November 2026). `src/vegas/data/map.json` and
+`src/vegas/data/buildings.json` are databases derived from OpenStreetMap and are offered under the same
+license; `tools/geodata.mjs` makes them.
+
+(An earlier version of this exhibit raised the Strip corridor from a 3D city model file whose author and
+license could not be established. It was taken out: every building now comes from OpenStreetMap directly.
+The file's derived data remains in this repository's history before that change.)
 
 ### The OpenSky Network
 

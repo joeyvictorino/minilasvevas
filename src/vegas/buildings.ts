@@ -1,24 +1,22 @@
-// The city's buildings. They are the city model the Council supplied (src/vegas/data/citymodel.ts):
-// every building of the Strip corridor as its real outline pulled up to a height, raised here again
-// exactly as that file has it and drawn in the page's own manner.
+// The city's buildings: every building of today's OpenStreetMap that stands on the table
+// (src/vegas/data/map.ts), each its real outline raised to a height and drawn in the page's own manner.
 //
-// The model is a picture of July 2021, and of the corridor only. So three things are done to it, and
-// no more:
-//   - names. The model's buildings have none. Each is given the name of the building that stands
-//     there on today's map (src/vegas/data/map.ts), which is how the Wynn is bronze and the MGM green,
-//     and how a click on a tower knows which resort it belongs to;
-//   - heights that have since been corrected. Where today's map gives the same building a different
-//     height, today's is used; a building whose height nobody recorded is given one by its size; and
-//     one tower that both have at its half-built height of 2021 is put right by hand (HEIGHT_FIXES);
-//   - what is not in it. Buildings on today's map that the model lacks, because they stand outside its
-//     edges (Downtown, the airport, the university) or were finished or mapped after it was made
-//     (Allegiant Stadium, Excalibur), are raised the same plain way from the same source. And what has
-//     been pulled down since (the Tropicana) is left out.
+// The map says three different things about height, and this file puts them together:
+//   - a building's outline, sometimes with a height or a number of storeys, usually with neither. One
+//     with neither is given a height by what it is and how much ground it covers (guessHeight);
+//   - where a building has been mapped in three dimensions, its "parts": each tower and wing as an
+//     outline of its own with its own height, inside the building's outline. The parts are what stand
+//     there. The outline under them is drawn as the low floor they rise from, or left out when the
+//     parts cover it;
+//   - nothing at all, for what is no building: the great wheel comes from the map as the strip of
+//     ground under its rim and its height (src/vegas/icons.ts makes a wheel of it).
+// A part, and a building with no name of its own that stands inside a named one's outline, takes that
+// name: it is how a tower is known for its resort's, and the Wynn is bronze and the MGM Grand green.
+// What is being built and has not opened (the ballpark, Hard Rock's guitar tower) is left out.
 
 import { translation } from '@/engine/mat4';
 import { MeshBuilder, NEON, PATTERN, triangulate, type MeshData } from '@/engine/mesh';
 import { hash, rand } from '@/engine/rand';
-import { CITY_MODEL } from './data/citymodel';
 import { MAP, inRing, ringArea, ringBounds, ringCentre } from './data/map';
 import { CITY, tall } from './geo';
 import type { Pt } from './kit/paths';
@@ -38,37 +36,27 @@ export interface CityBuilding {
   name: string;
   /** What the map calls it ('hotel', 'parking', …), or ''. */
   kind: string;
-  /** From the supplied model, or from today's map where the model has nothing. */
-  source: 'model' | 'map';
   centre: Pt;
   /** Square world units (a unit is 100 m: 1 is a hectare). */
   area: number;
   /** The landmark whose ground it stands on, if any (src/vegas/sites.ts). */
   place: string | null;
-  /** Its height is nobody's measurement: the model's default, or a guess from what kind of building it is. */
+  /** Its height is nobody's measurement: a guess from what kind of building it is. */
   plain: boolean;
 }
 
-export const BUILDINGS = {
-  /**
-   * What height to give a building whose height nobody recorded. 'model': the supplied model's own
-   * default, 20 m for every one of them, as the file has it. 'guess': by the size of its footprint
-   * (a shop is one storey, a casino floor or a warehouse one tall one).
-   */
-  plainHeights: 'guess' as 'model' | 'guess',
-  /** Today's map overrules the model's height for the same building when they differ by more than this share. */
-  heightDisagreement: 0.2,
-};
-
-/** Ground the model built on that has since been cleared: its buildings there are left out. */
+/** Ground that has been cleared since it was mapped, or is a building site: what the map still has there is left out. */
 const CLEARED = ['ballpark'];
 
 /**
- * Heights that the model and today's map both have wrong, put right by hand. There is one: the model
- * was made while Resorts World was going up, and has its towers at the 60 m they had reached; the map
- * has not been given their finished height since. They opened in June 2021 at about 205 m.
+ * An outline's own height is kept only if it is well below its tallest part: one as tall as its towers
+ * is the towers' height written on the whole resort, and would bury them.
  */
-const HEIGHT_FIXES: { place: string; was: number; now: number }[] = [{ place: 'resorts-world', was: 60, now: 205 }];
+const PODIUM_BELOW = 0.8;
+/** An outline its parts cover this much of is on the map only to say where the building is: it is not drawn. */
+const COVERED = 0.85;
+/** Landmarks whose buildings the map leaves nameless (one is being rebuilt, and has lost its name for now). */
+const UNNAMED: Record<string, string> = { 'hard-rock': 'Hard Rock Las Vegas (The Mirage)' };
 
 interface Indexed<T> {
   item: T;
@@ -118,58 +106,52 @@ function guessHeight(kind: string, area: number): number {
 
 let gathered: CityBuilding[] | null = null;
 
-/** Every building on the table: the model's, named and brought up to date, and what the model lacks. */
+/** Every building on the table, from today's map: buildings, and the parts that stand in them. */
 export function gatherBuildings(): CityBuilding[] {
   if (gathered) return gathered;
   const cleared = PLACED_SITES.filter((s) => CLEARED.includes(s.id));
   const onTable = (c: Pt): boolean => c[0] > CITY.minX + 0.2 && c[0] < CITY.maxX - 0.2 && c[1] > CITY.minZ + 0.2 && c[1] < CITY.maxZ - 0.2;
+  const said = (b: { height: number; levels: number }): number => (b.height > 0 ? b.height : b.levels > 0 ? b.levels * 3.4 + 1 : 0);
 
-  const mapped = MAP.buildings.map((b, i) => ({ i, b, centre: ringCentre(b.ring), area: Math.abs(ringArea(b.ring)), stands: false }));
-  const mapAt = gridOf(mapped, (m) => m.b.ring);
+  const mapped = MAP.buildings.map((b, i) => ({ i, b, centre: ringCentre(b.ring), area: Math.abs(ringArea(b.ring)), part: b.kind === 'part', parts: [] as { area: number; metres: number }[] }));
+  type Mapped = (typeof mapped)[number];
+  const outlineAt = gridOf(mapped.filter((m) => !m.part), (m) => m.b.ring);
+  /** The outlines a point is inside, smallest first. */
+  const around = (m: Mapped): Mapped[] => outlineAt(m.centre[0], m.centre[1]).filter((w) => w !== m).sort((p, q) => p.area - q.area);
   const out: CityBuilding[] = [];
+  const keep = (m: Mapped): boolean => onTable(m.centre) && m.area >= 1e-4 && !cleared.some((s) => s.has(m.centre[0], m.centre[1]));
 
-  // ── the model's buildings
-  const model = CITY_MODEL.buildings.map((b, i) => ({ i, b, centre: ringCentre(b.ring), area: Math.abs(ringArea(b.ring)) }));
-  const modelAt = gridOf(model, (m) => m.b.ring);
-  for (const m of model) {
-    if (!onTable(m.centre) || m.area < 1e-4) continue;
-    if (cleared.some((s) => s.has(m.centre[0], m.centre[1]))) continue;
-    // The building of today's map it is: the smallest outline its middle is in.
-    const within = mapAt(m.centre[0], m.centre[1]).sort((p, q) => p.area - q.area);
-    const named = within.find((w) => w.b.name) ?? within[0];
-    // The same building on both (not merely standing inside a resort's outline): of about the same size.
-    const same = within.find((w) => w.area / m.area > 0.5 && w.area / m.area < 2);
-    let metres = m.b.height, plain = m.b.plain;
-    if (same) {
-      const theirs = same.b.height > 0 ? same.b.height : same.b.levels > 0 ? same.b.levels * 3.4 + 1 : 0;
-      if (theirs > 0 && (plain || Math.abs(theirs - metres) / metres > BUILDINGS.heightDisagreement)) {
-        metres = theirs;
-        plain = false;
-      }
+  // ── the parts: what stands inside an outline
+  for (const m of mapped) {
+    if (!m.part || !keep(m)) continue;
+    const within = around(m);
+    const home = within[0];
+    const own = said(m.b);
+    const lent = own ? 0 : home ? said(home.b) : 0;
+    const metres = own || lent || guessHeight('', m.area);
+    home?.parts.push({ area: m.area, metres });
+    // (The building's name before the part's own: a tower is dressed as its resort.)
+    const name = within.find((w) => w.b.name)?.b.name || m.b.name;
+    out.push({ id: `o${m.i}`, ring: m.b.ring, metres, name, kind: home?.b.kind ?? '', centre: m.centre, area: m.area, place: null, plain: own === 0 && lent === 0 });
+  }
+  // ── the buildings themselves
+  for (const m of mapped) {
+    if (m.part || !keep(m)) continue;
+    const own = said(m.b);
+    let metres = own || guessHeight(m.b.kind, m.area);
+    if (m.parts.length) {
+      const tallest = Math.max(...m.parts.map((p) => p.metres));
+      const covered = m.parts.reduce((a, p) => a + p.area, 0) / m.area;
+      if (covered > COVERED) continue;
+      // Under its parts a building is the floor they rise from.
+      if (!(own > 0 && own < tallest * PODIUM_BELOW)) metres = Math.min(guessHeight(m.b.kind, m.area), tallest);
     }
-    if (plain && BUILDINGS.plainHeights === 'guess') metres = guessHeight(same?.b.kind ?? '', m.area);
-    out.push({ id: `m${m.i}`, ring: m.b.ring, metres, name: named?.b.name ?? '', kind: same?.b.kind ?? '', source: 'model', centre: m.centre, area: m.area, place: null, plain });
-  }
-  // Which of today's buildings the model has already: one of its buildings stands where this one's
-  // middle is (unless that is only a resort's low platform, drawn round everything that stands on
-  // it), or this one is drawn round the middle of one of the model's of about its own size.
-  for (const m of mapped) {
-    const over = modelAt(m.centre[0], m.centre[1]);
-    if (over.some((q) => !(q.area > m.area * 4 && !q.b.plain && q.b.height < 10))) m.stands = true;
-  }
-  for (const q of model) for (const m of mapAt(q.centre[0], q.centre[1])) if (q.area / m.area > 0.33 && q.area / m.area < 3) m.stands = true;
-
-  // ── what the model lacks
-  for (const m of mapped) {
-    if (m.stands || !onTable(m.centre) || m.area < 1e-4) continue;
-    if (cleared.some((s) => s.has(m.centre[0], m.centre[1]))) continue;
-    const known = m.b.height > 0 || m.b.levels > 0;
-    const metres = m.b.height > 0 ? m.b.height : m.b.levels > 0 ? m.b.levels * 3.4 + 1 : guessHeight(m.b.kind, m.area);
-    out.push({ id: `o${m.i}`, ring: m.b.ring, metres, name: m.b.name, kind: m.b.kind, source: 'map', centre: m.centre, area: m.area, place: null, plain: !known });
+    const name = m.b.name || around(m).find((w) => w.b.name && w.area > m.area)?.b.name || '';
+    out.push({ id: `o${m.i}`, ring: m.b.ring, metres, name, kind: m.b.kind, centre: m.centre, area: m.area, place: null, plain: own === 0 });
   }
   for (const b of out) {
     b.place = siteAt(b.centre[0], b.centre[1])?.id ?? null;
-    for (const fix of HEIGHT_FIXES) if (b.place === fix.place && b.source === 'model' && Math.abs(b.metres - fix.was) < 1) b.metres = fix.now;
+    if (!b.name && b.place && UNNAMED[b.place]) b.name = UNNAMED[b.place]!;
   }
   gathered = out;
   return out;

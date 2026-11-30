@@ -17,6 +17,7 @@ import { momentAt } from '@/sky/clock';
 import { vegasAtHours } from '@/sky/vegasTime';
 import { earthMask, EARTH_HEIGHT, EARTH_WIDTH } from '@/vegas/data/earth';
 import { VIEW_PALETTE } from '@/vegas/palette';
+import { buildDiorama, TABLE } from '@/vegas/scene';
 import { kitchenSink } from './kitchen-sink';
 
 const params = new URLSearchParams(location.search);
@@ -26,13 +27,15 @@ const num = (name: string, fallback: number): number => {
 };
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
-const ground = { x0: -30, z0: -30, size: 60, top: 40, range: 45 };
+const scene = params.get('scene') ?? 'sink';
+const city = scene === 'city';
+const ground = city ? TABLE.ground : { x0: -30, z0: -30, size: 60, top: 40, range: 45 };
 const view = createView(canvas, {
-  limits: { minX: -26, maxX: 26, minZ: -26, maxZ: 26, maxSpan: 90, minSpan: 3 },
-  slab: { cx: 0, cz: 0, halfX: 24, halfZ: 24 },
+  limits: city ? TABLE.limits : { minX: -26, maxX: 26, minZ: -26, maxZ: 26, maxSpan: 90, minSpan: 3 },
+  slab: city ? TABLE.slab : { cx: 0, cz: 0, halfX: 24, halfZ: 24 },
   ground,
   palette: VIEW_PALETTE,
-  pose: { yaw: num('yaw', 40), pitch: num('pitch', 34), zoom: num('zoom', 2.2), target: [num('x', 0), 0, num('z', 0)] },
+  pose: { yaw: num('yaw', 40), pitch: num('pitch', 34), zoom: num('zoom', city ? 0.75 : 2.2), target: [num('x', 0), 0, num('z', 0)] },
   ...(params.has('pr') ? { pixelRatio: num('pr', 1) } : {}),
   ...(params.has('packed') ? { packed: true } : {}),
 });
@@ -40,9 +43,14 @@ if (params.has('q')) view.setQuality(num('q', 0));
 for (const [k, v] of params) if (k.startsWith('look.')) (LOOK as Record<string, number>)[k.slice(5)] = Number(v);
 
 view.setEarth(earthMask(), EARTH_WIDTH, EARTH_HEIGHT);
-const stage = createStage(view, ground, 384);
-kitchenSink(stage);
-stage.finish();
+const stage = createStage(view, ground, city ? 640 : 384);
+if (city) {
+  const t = performance.now();
+  for (const _ of buildDiorama(stage, { snow: true, progress: (d, what) => console.info(`build ${(d * 100).toFixed(0)}% ${what} ${(performance.now() - t).toFixed(0)}ms`) })) void _;
+} else {
+  kitchenSink(stage);
+  stage.finish();
+}
 
 attachPointer(canvas, {
   tap: () => {},

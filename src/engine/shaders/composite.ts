@@ -125,6 +125,7 @@ uniform float uInner;      // width of seams and creases, as a share of it
 uniform float uDepthRange; // far - near, world units
 uniform float uDepthT;     // depth jump threshold, world units
 uniform vec3 uWeights;     // ink strength of a silhouette, a seam, a crease
+uniform float uSoft;       // the strength of a line that lies wholly within the background
 uniform float uWobble;
 uniform float uPaperAmt;
 uniform vec3 uInk;
@@ -181,6 +182,12 @@ vec4 penAt(vec2 uv){
 
 vec3 decN(vec4 s){ vec2 xy = s.xy * 2.0 - 1.0; return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy)))); }
 
+// The background (the ground, roads, ordinary houses, far mountains) has ink ids of its own, from
+// 61440 up: a high byte of 240 or more (engine/mesh.ts, SOFT_INK). A line with background on both
+// sides of it is drawn in a lighter pencil; a line round anything else keeps its full weight.
+float softId(vec4 s){ return step(239.5 / 255.0, s.z); }
+float gSoft = 0.0;
+
 // px is the pen's half-width for silhouettes; seams and creases, the lines inside a shape, are
 // drawn with a finer one (uInner of it), so a close-up keeps a delicate interior and a firm outline.
 // Seams and creases: the ink id changes or the normal turns between a point and its four neighbours.
@@ -189,6 +196,7 @@ float surfaceEdgeAt(vec2 uv, vec2 px){
   vec3 n0 = decN(s0);
   vec2 ox = vec2(px.x * uInner, 0.0), oy = vec2(0.0, px.y * uInner);
   vec4 sa = texture(tId, uv + ox), sb = texture(tId, uv - ox), sc = texture(tId, uv + oy), sd = texture(tId, uv - oy);
+  gSoft = min(softId(s0), min(min(softId(sa), softId(sb)), min(softId(sc), softId(sd))));
   float eId = step(0.5 / 255.0, abs(sa.z - s0.z) + abs(sa.w - s0.w));
   eId = max(eId, step(0.5 / 255.0, abs(sb.z - s0.z) + abs(sb.w - s0.w)));
   eId = max(eId, step(0.5 / 255.0, abs(sc.z - s0.z) + abs(sc.w - s0.w)));
@@ -221,12 +229,21 @@ float edge(vec2 uv, float thick){
   vec2 px = thick * uPR * 0.5 / uOut;
   vec2 q = 0.5 / uOut;
   vec2 t1 = vec2(q.x, 0.5 * q.y), t2 = vec2(-0.5 * q.x, q.y), t3 = vec2(-q.x, -0.5 * q.y), t4 = vec2(0.5 * q.x, -q.y);
+  // (Each tap is weighed by whether it lies wholly in the background: surfaceEdgeAt leaves that in gSoft.)
 #ifdef FINE_DEPTH
-  return 0.25 * (max(surfaceEdgeAt(uv + t1, px), depthEdgeAt(uv + t1, px)) + max(surfaceEdgeAt(uv + t2, px), depthEdgeAt(uv + t2, px))
-               + max(surfaceEdgeAt(uv + t3, px), depthEdgeAt(uv + t3, px)) + max(surfaceEdgeAt(uv + t4, px), depthEdgeAt(uv + t4, px)));
+  float e = 0.0;
+  float s1 = surfaceEdgeAt(uv + t1, px); e += max(s1, depthEdgeAt(uv + t1, px)) * mix(1.0, uSoft, gSoft);
+  float s2 = surfaceEdgeAt(uv + t2, px); e += max(s2, depthEdgeAt(uv + t2, px)) * mix(1.0, uSoft, gSoft);
+  float s3 = surfaceEdgeAt(uv + t3, px); e += max(s3, depthEdgeAt(uv + t3, px)) * mix(1.0, uSoft, gSoft);
+  float s4 = surfaceEdgeAt(uv + t4, px); e += max(s4, depthEdgeAt(uv + t4, px)) * mix(1.0, uSoft, gSoft);
+  return 0.25 * e;
 #else
-  float surf = 0.25 * (surfaceEdgeAt(uv + t1, px) + surfaceEdgeAt(uv + t2, px) + surfaceEdgeAt(uv + t3, px) + surfaceEdgeAt(uv + t4, px));
-  float depth = 0.5 * (depthEdgeAt(uv + t1, px) + depthEdgeAt(uv + t3, px));
+  float s1 = surfaceEdgeAt(uv + t1, px); float k1 = mix(1.0, uSoft, gSoft);
+  float s2 = surfaceEdgeAt(uv + t2, px); float k2 = mix(1.0, uSoft, gSoft);
+  float s3 = surfaceEdgeAt(uv + t3, px); float k3 = mix(1.0, uSoft, gSoft);
+  float s4 = surfaceEdgeAt(uv + t4, px); float k4 = mix(1.0, uSoft, gSoft);
+  float surf = 0.25 * (s1 * k1 + s2 * k2 + s3 * k3 + s4 * k4);
+  float depth = 0.5 * (depthEdgeAt(uv + t1, px) * k1 + depthEdgeAt(uv + t3, px) * k3);
   return max(surf, depth);
 #endif
 }

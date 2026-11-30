@@ -50,6 +50,11 @@ export interface RibbonOptions {
   from?: number;
   /** A runway: the distance written is from the nearer END, so both thresholds are painted alike. */
   fromEnds?: boolean;
+  /**
+   * The share of the road pattern's width this ribbon is, from its right-hand edge: 1 (the default) a
+   * whole two-way road, 0.5 one carriageway of a divided one (all its lanes then run the ribbon's way).
+   */
+  lanes?: number;
 }
 
 /**
@@ -61,6 +66,7 @@ export function ribbon(b: MeshBuilder, points: readonly Pt[], width: number, opt
   const n = pts.length;
   if (n < 2) return;
   const y = opts.y ?? 0.01;
+  const share = Math.min(1, Math.max(0.01, opts.lanes ?? 1));
   const total = pathLength(pts);
   // The offset to the right-hand side at each point: the mean of the two segments' normals, lengthened
   // so the ribbon keeps its width round a bend (but never by more than twice: a hairpin is cut short).
@@ -88,7 +94,7 @@ export function ribbon(b: MeshBuilder, points: readonly Pt[], width: number, opt
       const t0 = cuts[k]!, t1 = cuts[k + 1]!;
       const at = (t: number, s: number): [number, number, number] => [p[0] + (q[0] - p[0]) * t + (sp[0] + (sq[0] - sp[0]) * t) * s, y, p[1] + (q[1] - p[1]) * t + (sp[1] + (sq[1] - sp[1]) * t) * s];
       const e0 = mark(d + len * t0), e1 = mark(d + len * t1);
-      b.quad(at(t0, 1), at(t1, 1), at(t1, -1), at(t0, -1), { aux: [0, 0, 1, 1], edge: [e0, e1, e1, e0] });
+      b.quad(at(t0, 1), at(t1, 1), at(t1, -1), at(t0, -1), { aux: [0, 0, share, share], edge: [e0, e1, e1, e0] });
     }
     d += len;
   }

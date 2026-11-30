@@ -22,6 +22,8 @@ export const LOOK = {
   inkCrease: 0.8,
   /** Seams and creases fade to this share of their strength at the far overview. */
   inkDetailFar: 0.5,
+  /** The strength of a line that lies wholly within the background (ground, roads, ordinary houses), up close. */
+  inkSoft: 0.5,
   /** Depth jump (world units, after removing the surface's own slope) that counts as an edge. */
   inkDepth: 0.11,
   /** Static pen wobble: line position, weight variation and ink density variation. */

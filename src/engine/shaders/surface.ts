@@ -348,6 +348,29 @@ vec3 rockLook(vec3 c, bool top, out float pen){
   return c;
 }
 
+// The valley floor seen from above: gravel stipple, creosote, pale washes wandering through it.
+vec3 desertLook(vec3 c, out float pen){
+  vec2 p = vW.xz;
+  c *= 0.955 + 0.06 * n2(p * 0.11 + 3.0) + 0.035 * n2(p * 0.5 + 8.0);
+  // dry washes: pale braided threads
+  float w1 = abs(n2(p * 0.07 + 21.0) + 0.35 * n2(p * 0.29) - 0.67);
+  float wfw = max(fwidth(w1), 1e-4);
+  float wash = 1.0 - smoothstep(0.012, 0.012 + wfw * 1.5, w1);
+  c = mix(c, c * 1.07 + 0.01, wash * 0.8);
+  pen = (1.0 - smoothstep(0.6, 1.8, abs(w1 - 0.016) / wfw)) * 0.12;
+  // gravel
+  vec2 ps = p * 7.0; vec2 cs = floor(ps); vec2 fs = fract(ps) - 0.5;
+  float rs = h1(cs);
+  pen += lineAA(length(fs - (vec2(h1(cs + 2.0), h1(cs + 9.0)) - 0.5) * 0.6), 0.09) * step(0.8, rs) * 0.22 * fade(0.14);
+  // creosote and sage: dark specks, thicker where a slow noise says so
+  float thick = smoothstep(0.3, 0.7, n2(p * 0.16 + 31.0));
+  vec2 pb = p * 2.6; vec2 cb = floor(pb); vec2 fb = fract(pb) - 0.5;
+  float rb = h1(cb + 3.0);
+  fb -= (vec2(h1(cb + 5.3), h1(cb + 1.1)) - 0.5) * 0.7;
+  float bush = lineAA(length(fb * vec2(1.0, 1.25)), max(0.11 + 0.08 * rb, 0.9 / PX * 2.6)) * step(1.0 - 0.2 - 0.3 * thick, rb);
+  return mix(c, uShrub * (0.85 + 0.3 * rb), bush * 0.82);
+}
+
 // The stepped tone for a normal: 1 lit, down to 0.66 facing away.
 float toneOf(vec3 n){
   float d = dot(n, uLight);
@@ -424,7 +447,7 @@ void traffic(float u, float v, float lanes, float speed, float busy, inout vec3 
   float lanePx = 1.0 / max(fwidth(lane), 1e-4);                // pixels across one lane
   float laneWorld = worldPer(lane);                            // world units across one lane
   float way = li < lanes * 0.5 ? 1.0 : -1.0;
-  float per = 5.5;                                              // car slots per world unit
+  float per = 4.2;                                              // car slots per world unit
   float pace = speed * (0.75 + 0.5 * h1(vec2(li, 2.0)));
   float q = v * way * per - uTime * pace * per + h1(vec2(li, 7.0)) * 31.0;
   float ci = floor(q), cf = fract(q);
@@ -432,7 +455,7 @@ void traffic(float u, float v, float lanes, float speed, float busy, inout vec3 
   float r = h1(vec2(ci * 1.7, li + 5.0));
   // by day: the car itself, once a lane is wide enough to hold one
   float body = boxAA(vec2(cf, lf), vec2(0.18, 0.2), vec2(0.82, 0.8)) * clamp((lanePx - 2.2) / 2.0, 0.0, 1.0) * here;
-  vec3 paint = r < 0.3 ? vec3(0.93, 0.93, 0.92) : (r < 0.5 ? vec3(0.1, 0.1, 0.12) : (r < 0.68 ? vec3(0.55, 0.57, 0.6) : (r < 0.8 ? vec3(0.6, 0.1, 0.08) : (r < 0.9 ? vec3(0.12, 0.25, 0.55) : vec3(0.9, 0.72, 0.1)))));
+  vec3 paint = r < 0.34 ? vec3(0.93, 0.93, 0.92) : (r < 0.56 ? vec3(0.16, 0.16, 0.19) : (r < 0.78 ? vec3(0.55, 0.57, 0.6) : (r < 0.87 ? vec3(0.58, 0.16, 0.13) : (r < 0.95 ? vec3(0.18, 0.3, 0.55) : vec3(0.86, 0.7, 0.2)))));
   col = mix(col, paint * (1.0 - 0.75 * uNight), body);
   // at night: its lights. Seen from far off the pair is one point, white going one way and red the other.
   float far = 1.0 - clamp((lanePx - 2.5) / 3.0, 0.0, 1.0);
@@ -901,7 +924,7 @@ void main(){
         float shoulder = 1.0 - smoothstep(0.05, 0.05 + lw, min(u, 1.0 - u) * lanes);
         col = mix(col, shade(uPaint, s), clamp(between + shoulder * 0.8, 0.0, 1.0) * marks * 0.85);
         col = mix(col, shade(pat == 34 ? uPaint * 0.82 : uPaintYellow, s), centre * marks);
-        if (uTraffic > 0.0) traffic(u, v, lanes, pat == 34 ? 0.5 : 0.19, uTraffic * (pat == 34 ? 0.62 : 0.5), col, emit, pen);
+        if (uTraffic > 0.0) traffic(u, v, lanes, pat == 34 ? 0.5 : 0.19, uTraffic * (pat == 34 ? 0.5 : 0.4), col, emit, pen);
         // street lamps: pools of light down both sides at night
         if (uNight > 0.02 && pat == 33) {
           float lv = fract(v * 1.1) - 0.5;
@@ -952,25 +975,9 @@ void main(){
     } else if (pat == 37) {
       // ── desert: the valley floor. Gravel stipple, creosote, pale washes wandering through it.
       if (top) {
-        vec2 p = vW.xz;
-        col *= 0.955 + 0.06 * n2(p * 0.11 + 3.0) + 0.035 * n2(p * 0.5 + 8.0);
-        // dry washes: pale braided threads
-        float w1 = abs(n2(p * 0.07 + 21.0) + 0.35 * n2(p * 0.29) - 0.67);
-        float wfw = max(fwidth(w1), 1e-4);
-        float wash = 1.0 - smoothstep(0.012, 0.012 + wfw * 1.5, w1);
-        col = mix(col, col * 1.07 + 0.01, wash * 0.8);
-        pen += (1.0 - smoothstep(0.6, 1.8, abs(w1 - 0.016) / wfw)) * 0.12;
-        // gravel
-        vec2 ps = p * 7.0; vec2 cs = floor(ps); vec2 fs = fract(ps) - 0.5;
-        float rs = h1(cs);
-        pen += lineAA(length(fs - (vec2(h1(cs + 2.0), h1(cs + 9.0)) - 0.5) * 0.6), 0.09) * step(0.8, rs) * 0.22 * fade(0.14);
-        // creosote and sage: dark specks, thicker where a slow noise says so
-        float thick = smoothstep(0.3, 0.7, n2(p * 0.16 + 31.0));
-        vec2 pb = p * 2.6; vec2 cb = floor(pb); vec2 fb = fract(pb) - 0.5;
-        float rb = h1(cb + 3.0);
-        fb -= (vec2(h1(cb + 5.3), h1(cb + 1.1)) - 0.5) * 0.7;
-        float bush = lineAA(length(fb * vec2(1.0, 1.25)), max(0.11 + 0.08 * rb, 0.9 / PX * 2.6)) * step(1.0 - 0.2 - 0.3 * thick, rb);
-        col = mix(col, shade(uShrub, 1.0) * (0.85 + 0.3 * rb), bush * 0.82);
+        float penD;
+        col = desertLook(col, penD);
+        pen = penD;
       } else {
         float penE;
         col = earthLook(col, penE);
@@ -1005,6 +1012,19 @@ void main(){
           keep = max(keep, pool * 0.34 * uNight);
           col = mix(col, col * (0.7 + 0.5 * uSodium), pool * 0.34 * uNight);
         }
+        // The town has no ruled border: over the first stretch inside its edge (the builder passes how
+        // far inside a point is in edge) the desert comes in, along a line that wanders.
+        if (vEdge < 3.3) {
+          float e = vEdge + (n2(p * 0.23 + 17.0) - 0.5) * 2.6 + (n2(p * 1.1) - 0.5) * 0.5;
+          float efw = max(fwidth(e), 1e-4);
+          float town = smoothstep(1.5 - efw, 1.5 + efw, e);
+          float penD;
+          vec3 wild = desertLook(shade(uSand, s), penD);
+          col = mix(wild, col, town);
+          pen = mix(penD, pen, town);
+          emit *= town;
+          keep *= town;
+        }
       }
     } else if (pat == 39) {
       // ── roofing: a flat commercial roof. Air handlers, a seam or two.
@@ -1024,18 +1044,26 @@ void main(){
       }
     } else if (pat == 40) {
       // ── facade: a low commercial wall. A band of shopfront at its foot, lit at night; plain above.
+      //    With edge 1 it is a row of houses: small windows, and at night a lamp on in about half of them.
       if (side) {
+        bool homes = vEdge > 0.5 && vEdge < 1.5;
         float h = vW.y - (vOrigin.y + vParams.w);
-        float shop = (1.0 - smoothstep(0.1, 0.1 + fwidth(vW.y), h)) * smoothstep(0.012, 0.012 + fwidth(vW.y), h);
-        vec2 g = vec2(along * 4.5, 0.0);
-        float bay = step(0.12, fract(g.x)) * step(0.3, h1(vec2(floor(g.x), idSeed * 9.0)));
+        float top_ = homes ? 0.045 : 0.1, foot = homes ? 0.016 : 0.012;
+        float shop = (1.0 - smoothstep(top_, top_ + fwidth(vW.y), h)) * smoothstep(foot, foot + fwidth(vW.y), h);
+        float gx = along * (homes ? 9.0 : 4.5);
+        float bayId = floor(gx);
+        float bay = (homes ? step(0.3, fract(gx)) * step(fract(gx), 0.75) : step(0.12, fract(gx))) * step(homes ? 0.25 : 0.3, h1(vec2(bayId, idSeed * 9.0)));
         float glass = shop * bay;
-        col = mix(col, shade(mix(uGlassDay, base, 0.25), s), glass * (0.4 + 0.6 * fade(0.2)));
+        col = mix(col, shade(mix(uGlassDay, base, 0.25), s), glass * (0.4 + 0.6 * fade(0.2)) * (homes ? fade(0.11) : 1.0));
         col *= 0.98 + 0.04 * n2(wall * 1.3);
         if (uNight > 0.01) {
-          float on = glass * smoothstep(0.1, 0.5, uNight) * step(h1(vec2(floor(g.x), idSeed * 5.0)), 0.8) * vParams.x;
-          col = mix(col, mix(uLamp, uLampCool, step(0.6, h1(vec2(floor(g.x), 3.0)))), on);
-          emit = on * 0.6;
+          float r = h1(vec2(bayId, idSeed * 5.0));
+          float lit = homes ? step(r, 0.5) * smoothstep(r, r + 0.3, uNight) : step(r, 0.8) * smoothstep(0.1, 0.5, uNight);
+          // From far off a house's window is less than a pixel: the whole band glows a little instead.
+          float far = homes ? 1.0 - fade(0.11) : 0.0;
+          float on = mix(glass * lit, shop * 0.4 * smoothstep(0.2, 0.7, uNight), far) * vParams.x;
+          col = mix(col, mix(uLamp, uLampCool, step(0.7, h1(vec2(bayId, 3.0)))), on);
+          emit = on * (homes ? 0.5 : 0.6);
         }
       }
     }

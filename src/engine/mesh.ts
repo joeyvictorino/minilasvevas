@@ -42,6 +42,9 @@ export interface MeshData {
   sway: Float32Array;
 }
 
+/** Ink ids from here up are the background's: lines between two of them are drawn softly (shaders/composite.ts). */
+export const SOFT_INK = 61440;
+
 /** `edge` value meaning "no marked edge near here". */
 export const EDGE_FAR = 9;
 
@@ -229,6 +232,7 @@ export class MeshBuilder {
   private swy: number[] = [];
 
   private readonly inkBase: number;
+  private readonly soft: boolean;
   private state: State;
   private matrix: Mat4 = identity();
   private stack: Mat4[] = [];
@@ -237,10 +241,15 @@ export class MeshBuilder {
   private normalMat: number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
   /**
-   * `ink` namespaces this builder's ink groups: pass the structure id (or a
-   * prop id) so `setInk('walls')` on two structures gives two different ids.
+   * `ink` namespaces this builder's ink groups: pass the model's id so
+   * `setInk('walls')` on two models gives two different ids.
+   *
+   * `soft`: this is background (the ground, a road, an ordinary house, a far mountain). A line
+   * between two soft surfaces is drawn in a lighter pencil than a line round anything else, so the
+   * landmarks stand forward of the town the way a drawing's subject stands forward of its setting.
    */
-  constructor(opts: { ink?: number | string } = {}) {
+  constructor(opts: { ink?: number | string; soft?: boolean } = {}) {
+    this.soft = opts.soft ?? false;
     this.inkBase = hash(0x1c5e, opts.ink ?? 0);
     this.state = { r: 255, g: 255, b: 255, pattern: 0, ink: this.inkOf(0), edge: EDGE_FAR, sway: 0 };
   }
@@ -268,9 +277,10 @@ export class MeshBuilder {
     this.state.ink = id & 0xffff;
     return this;
   }
-  /** The raw ink id of a group in this builder (1–65535). */
+  /** The raw ink id of a group in this builder: 1 to SOFT_INK − 1, or from SOFT_INK up for a soft builder. */
   inkOf(group: number | string): number {
-    return (hash(this.inkBase, group) % 65535) + 1;
+    const h = hash(this.inkBase, group);
+    return this.soft ? SOFT_INK + (h % (65536 - SOFT_INK)) : (h % (SOFT_INK - 1)) + 1;
   }
   setEdge(distance: number): this {
     this.state.edge = distance;

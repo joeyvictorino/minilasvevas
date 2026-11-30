@@ -369,6 +369,7 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
     uDepthRange: { value: CAMERA_FAR - CAMERA_NEAR },
     uDepthT: { value: 0.07 },
     uWeights: v3(),
+    uSoft: { value: 0.45 },
     uWobble: { value: 1 },
     uPaperAmt: { value: 1 },
     uInk: v3(),
@@ -764,6 +765,8 @@ export function createView(canvas: HTMLCanvasElement, opts: ViewOptions): Dioram
       cu.uInner.value = inner / Math.max(1e-3, outline);
       cu.uDepthT.value = LOOK.inkDepth;
       cu.uWeights.value.set(LOOK.inkSilhouette, LOOK.inkSeam * detail, LOOK.inkCrease * detail);
+      // The background's own lines: lighter than a landmark's, and fainter still from far off.
+      cu.uSoft.value = LOOK.inkSoft * (0.55 + 0.45 * closeness);
       cu.uWobble.value = LOOK.wobble;
       cu.uPaperAmt.value = LOOK.paper;
       set3(cu.uInk.value, sky.ink);

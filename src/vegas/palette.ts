@@ -58,8 +58,9 @@ export const PALETTE = {
   brickDark: '#b96b56',
   concreteDark: '#c9c3b8',
   // ── roofs ──
-  roofTile: '#d9805f', //    terracotta
-  roofTileDark: '#c06a50',
+  roofTile: '#dd9a7c', //    terracotta, sun-bleached
+  roofTileDark: '#cf8466',
+  roofTan: '#e3c9a2', //     concrete tile
   roofGrey: '#cfcac2', //    flat commercial roofs
   roofWhite: '#ece8df',
   roofBlue: '#7d9ccf',

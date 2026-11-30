@@ -115,6 +115,19 @@ change. When you update the exhibit, start here.
 - **McCullough Range.** <https://en.wikipedia.org/wiki/Sloan_Canyon_National_Conservation_Area> ·
   Brightline West: <https://www.fox5vegas.com/2026/10/27/brightline-west-still-waiting-federal-funding-las-vegas-high-speed-rail-project/>
 
+## What keeps the real clock
+
+- **The fountains' timetable** (`src/vegas/shows.ts`): weekdays every half hour from 3 p.m. to 7:30 p.m.,
+  then every 15 minutes from 8 p.m. to midnight: <https://tripster.com/travelguide/bellagio-fountain-schedule> ·
+  <https://www.feelingvegas.com/bellagio-fountain-show-times-song-list/> ·
+  <https://travelnevada.com/shows/fountains-of-bellagio/>. Sources agree on weekdays and disagree a little
+  about weekends (a noon start on Saturdays and holidays is the common account; some give 11 a.m. on
+  Sundays, and an earlier change to 15 minutes). The page starts both weekend days at noon. The timetable
+  also changes for some holidays, and real shows are called off in high wind: neither is modelled. Check
+  the resort's own page before quoting the page's times as the real ones.
+- **The High Roller's pace**: one turn in 30 minutes (its panel's sources, above). Only the pace is real:
+  where the real wheel stands at a given minute is not known to the page.
+
 ## Not independently confirmed
 
 These are stated in the panels from general knowledge; the check did not find a source for them in the

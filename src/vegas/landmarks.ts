@@ -11,6 +11,7 @@ import type { Stage } from '@/engine/stage';
 import { builderFor, gatherBuildings, PLACE_LIGHT, raise, type CityBuilding } from './buildings';
 import { tall } from './geo';
 import { iconsFor, type IconContext } from './icons';
+import type { TableTime } from './shows';
 import { PLACED_SITES, type PlacedSite } from './sites';
 
 /** A landmark on the table. */
@@ -36,13 +37,13 @@ export interface Landmarks {
   list: Landmark[];
   byId: Map<string, Landmark>;
   /** Moves everything that moves. Call once a frame. */
-  animate(seconds: number, sky: Sky): void;
+  animate(seconds: number, sky: Sky, time: TableTime): void;
 }
 
 /** Puts the landmarks on the stage. `only`: just these (the workbench looks at one at a time). */
 export function buildLandmarks(stage: Stage, only?: readonly string[]): Landmarks {
   const list: Landmark[] = [];
-  const animators: ((seconds: number, sky: Sky) => void)[] = [];
+  const animators: ((seconds: number, sky: Sky, time: TableTime) => void)[] = [];
   const byPlace = new Map<string, CityBuilding[]>();
   for (const b of gatherBuildings()) {
     if (!b.place) continue;
@@ -154,8 +155,8 @@ export function buildLandmarks(stage: Stage, only?: readonly string[]): Landmark
   return {
     list,
     byId: new Map(list.map((l) => [l.id, l])),
-    animate(seconds, sky) {
-      for (const fn of animators) fn(seconds, sky);
+    animate(seconds, sky, time) {
+      for (const fn of animators) fn(seconds, sky, time);
     },
   };
 }

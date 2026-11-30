@@ -95,7 +95,7 @@ function frame(): void {
   const instant = state.hours === null ? now : vegasAtHours(now, state.hours);
   const moment = momentAt(instant, state.hours === null);
   const seconds = state.still ?? (performance.now() - t0) / 1000;
-  (landmarks as Landmarks | null)?.animate(seconds, moment.sky);
+  (landmarks as Landmarks | null)?.animate(seconds, moment.sky, { ms: moment.instant.getTime(), clock: moment.clock, live: moment.live });
   view.render(seconds, moment.sky);
   frames++;
   if (frames % 30 === 1 && !(modelId && !model)) {

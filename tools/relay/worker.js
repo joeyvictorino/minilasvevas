@@ -9,6 +9,12 @@
 // keeps each answer for ten seconds, so that any number of visitors cost one request; and answers
 // with the header browsers want, for the sites you name.
 //
+// (One request for each of Cloudflare's locations, that is: each keeps its own copy. With visitors in
+// one region that is one or two requests every ten seconds. With a crowd from all over the world at
+// once it can be dozens, which the anonymous allowance will not cover for long: give the Worker an
+// API client (step 3), and if that is still not enough raise KEEP to 20 or 30. The page draws well
+// from a report every half minute.)
+//
 // To use it (nothing here is deployed for you):
 //   1. npm create cloudflare@latest, choose "Hello World" worker, and replace its src with this file.
 //   2. In the Worker's settings set ALLOWED_ORIGINS to the address(es) of your exhibit, comma-separated,

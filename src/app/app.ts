@@ -21,6 +21,8 @@ import { createGovernor, deviceLevel, startLevel } from '@/engine/quality';
 import { createStage } from '@/engine/stage';
 import { createView } from '@/engine/view';
 import { createSkyClock } from '@/sky/clock';
+import { vegasClock, vegasTimeText } from '@/sky/vegasTime';
+import { statusOf, type TableTime } from '@/vegas/shows';
 import { MAP, inRing } from '@/vegas/data/map';
 import { CITY, toWorld } from '@/vegas/geo';
 import type { Landmark, Landmarks } from '@/vegas/landmarks';
@@ -243,6 +245,10 @@ export async function start(): Promise<void> {
     home: () => goHome(),
     turn: () => turnBy(90),
     aircraft: () => about.open('aircraft'),
+    share: () => void copyLink(),
+    picture() {
+      pictureWanted = true;
+    },
   }, { kiosk: CONFIG.kiosk, touch });
   chrome.setLabels(labels.visible());
   const panel = createPanel(ui, {
@@ -457,7 +463,8 @@ export async function start(): Promise<void> {
     let used = true;
     switch (e.key) {
       case 'Escape':
-        if (places.isOpen()) places.close();
+        if (ui.classList.contains('bare')) setBare(false);
+        else if (places.isOpen()) places.close();
         else if (time.isOpen()) time.close();
         else clearChoice();
         break;
@@ -477,6 +484,15 @@ export async function start(): Promise<void> {
         break;
       case 'p': case 'P': case '/': places.toggle(); break;
       case 't': case 'T': time.toggle(); break;
+      case 'f': case 'F': setBare(!ui.classList.contains('bare')); break;
+      case 'c': case 'C':
+        if (CONFIG.kiosk) used = false;
+        else void copyLink();
+        break;
+      case 's': case 'S':
+        if (CONFIG.kiosk) used = false;
+        else pictureWanted = true;
+        break;
       case '.': case '>':
         if (chosen?.kind === 'place') choosePlace(tour[(tour.indexOf(chosen.id) + 1) % tour.length]!, true, true);
         else choosePlace(tour[0]!, true, true);
@@ -495,6 +511,92 @@ export async function start(): Promise<void> {
     const id = decodeURIComponent(location.hash.replace(/^#/, ''));
     if (id && spots.has(id) && !(chosen?.kind === 'place' && chosen.id === id)) choosePlace(id, true);
   });
+
+  if (CONFIG.bare) ui.classList.add('bare');
+
+  // ── sharing
+  // The address keeps up with the view: where the camera is, which way it looks, and the hour if it
+  // is not now. Copying it (or pressing C) shares exactly what is on the page.
+  const sharing = !CONFIG.kiosk && CONFIG.still === null;
+  const addressOf = (): string => {
+    const p = view.getCamera();
+    const q = new URLSearchParams(location.search);
+    for (const k of ['x', 'z', 'span', 'yaw', 'pitch', 't']) q.delete(k);
+    const span = ZOOM_SPAN / p.zoom, yaw = ((Math.round(quarter(p.yaw)) % 360) + 360) % 360;
+    const home = Math.abs(p.target[0] - hero.target[0]) < 0.05 && Math.abs(p.target[2] - hero.target[2]) < 0.05 && Math.abs(span - ZOOM_SPAN / hero.zoom) < 0.1 && yaw === ISO.yaw;
+    if (!home) {
+      q.set('x', p.target[0].toFixed(2));
+      q.set('z', p.target[2].toFixed(2));
+      q.set('span', span.toFixed(1));
+      if (yaw !== ISO.yaw) q.set('yaw', String(yaw));
+    }
+    const hour = clock.previewing();
+    if (hour !== null) q.set('t', String(Math.round(hour * 100) / 100));
+    const s = q.toString();
+    return location.pathname + (s ? `?${s}` : '') + location.hash;
+  };
+  let addressed = '', restedAt = 0, addressedAt = 0;
+  const syncAddress = (): void => {
+    const a = addressOf();
+    if (a === addressed) return;
+    addressed = a;
+    try {
+      history.replaceState(null, '', a);
+    } catch {
+      // (Some embedded browsers forbid it; the address simply stays as it was.)
+    }
+  };
+  async function copyLink(): Promise<void> {
+    syncAddress();
+    try {
+      // A phone has a share sheet of its own; anything else gets the link on its clipboard.
+      if (touch && typeof navigator.share === 'function') await navigator.share({ title: SITE.title, url: location.href });
+      else {
+        await navigator.clipboard.writeText(location.href);
+        chrome.toast('A link to this view is on your clipboard');
+      }
+    } catch (e) {
+      if ((e as { name?: string }).name !== 'AbortError') chrome.toast('The link is in the address bar: copy it from there');
+    }
+  }
+  // The interface out of the way, for looking and for photographs (F; Escape brings it back).
+  const setBare = (on: boolean): void => {
+    ui.classList.toggle('bare', on);
+    if (on) chrome.toast('Interface hidden. Press F or Esc to bring it back.');
+  };
+  // A picture of the page as it is drawn: every pixel of the drawing enlarged whole, with a line
+  // saying what and when. (Taken in the same turn as the frame is drawn, while the picture is there.)
+  let pictureWanted = false;
+  const savePicture = (when: Date): void => {
+    const k = Math.max(1, Math.min(4, Math.round(1920 / canvas.width)));
+    const out = document.createElement('canvas');
+    out.width = canvas.width * k;
+    out.height = canvas.height * k;
+    const g = out.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(canvas, 0, 0, out.width, out.height);
+    const u = Math.max(1, out.width / 1440);
+    const host = /^(localhost|127\.|\[?::1)/.test(location.host) ? '' : ` · ${location.host}${location.pathname.replace(/\/(index\.html)?$/, '')}`;
+    const text = `${SITE.title} · ${vegasTimeText(when)} in Las Vegas${host}`;
+    g.font = `600 ${Math.round(15 * u)}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+    const w = g.measureText(text).width, pad = Math.round(11 * u), hgt = Math.round(32 * u), m = Math.round(14 * u);
+    g.fillStyle = 'rgba(13, 21, 34, 0.74)';
+    g.fillRect(m, out.height - m - hgt, w + pad * 2, hgt);
+    g.fillStyle = '#f4efe5';
+    g.textBaseline = 'middle';
+    g.fillText(text, m + pad, out.height - m - hgt / 2 + u);
+    const c = vegasClock(when), two = (n: number): string => String(n).padStart(2, '0');
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `mini-las-vegas-${c.year}${two(c.month)}${two(c.day)}-${two(c.hour)}${two(c.minute)}.png`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      chrome.toast('Picture saved');
+    }, 'image/png');
+  };
 
   // ── the aircraft
   const tracks = createTracks();
@@ -617,13 +719,23 @@ export async function start(): Promise<void> {
     }
     traffic.highlight(chosen?.kind === 'aircraft' ? chosen.id : hovered?.kind === 'aircraft' ? hovered.id : null);
 
-    landmarks.animate(seconds, moment.sky);
+    const tableTime: TableTime = { ms: moment.instant.getTime(), clock: moment.clock, live: moment.live };
+    landmarks.animate(seconds, moment.sky, tableTime);
     view.render(seconds, moment.sky);
+    if (pictureWanted) {
+      pictureWanted = false;
+      savePicture(moment.instant);
+    }
 
     // The lettering, and what follows the chosen aircraft.
     const pose = view.shownCamera();
     const moving = pose.yaw !== lastPose.yaw || pose.pitch !== lastPose.pitch || pose.zoom !== lastPose.zoom || pose.target[0] !== lastPose.target[0] || pose.target[2] !== lastPose.target[2];
     lastPose = pose;
+    if (moving || view.gliding()) restedAt = now;
+    else if (sharing && now - restedAt > 400 && now - addressedAt > 400) {
+      addressedAt = now;
+      syncAddress();
+    }
     const cover = panel.rect();
     labels.layout((p) => view.worldToScreen(p), view.scale(), window.innerWidth, window.innerHeight, {
       selected: chosen?.kind === 'place' ? chosen.id : null,
@@ -644,6 +756,7 @@ export async function start(): Promise<void> {
       time.update(moment, clock.previewing());
       chrome.setBearing(pose.yaw);
       chrome.setAir({ mode: airMode, count: traffic.shown().length });
+      if (chosen?.kind === 'place') panel.setStatus(statusOf(chosen.id, tableTime));
       if (chosen?.kind === 'aircraft') {
         const a = traffic.get(chosen.id);
         if (a) panel.updateAircraft(aircraftCard(a, tracks.lag(), false));

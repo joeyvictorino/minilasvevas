@@ -1,11 +1,18 @@
 # Mini Las Vegas
 
-A living diorama of Las Vegas for the **World Affairs Council of Las Vegas** ([waclv.org](https://www.waclv.org/)):
-the real city as isometric pixel art, in the manner of the city-building games of the late 1990s and of
-[Isometric NYC](https://github.com/cannoneyed/isometric-nyc), lit by the real sky over Las Vegas right now,
-with the aircraft that are really in its sky.
+**The real Las Vegas as living isometric pixel art.** About 28,000 real buildings on real streets, lit by
+the real sky over the city right now, with the aircraft that are really overhead. It is drawn live in the
+browser, frame by frame, from a map: no server, no tracking, nothing pre-rendered.
 
-![The table at night](docs/night.jpg)
+![Day turning to night over the Strip](docs/timelapse.gif)
+
+[How it works](docs/HOW-IT-WORKS.md) · [Credits](CREDITS.md) · made for the **World Affairs Council of Las
+Vegas** ([waclv.org](https://www.waclv.org/))
+
+The look follows the city-building games of the late 1990s and
+[Isometric NYC](https://github.com/cannoneyed/isometric-nyc); the difference is that nothing here is a
+finished image. The sun is where it is over Las Vegas this minute, the High Roller turns once in half an
+hour, and the Bellagio's fountains play when the real ones do.
 
 It is a finished model to look at, like one in a museum. Nothing can be built, moved or removed. A visitor can:
 
@@ -17,11 +24,13 @@ It is a finished model to look at, like one in a museum. Nothing can be built, m
   the real hour in `America/Los_Angeles`, wherever the visitor is; the time control looks at any other
   hour of today and returns to now;
 - **see live aircraft** around Harry Reid International, from the OpenSky Network, and choose one to see
-  its airline, height, speed and heading.
+  its airline, height, speed and heading;
+- **share what they are looking at**: the address follows the view, so copying it (or `C`) links to
+  exactly this spot at this hour, and `S` saves the picture as an image with every pixel whole.
 
-| By day | A place chosen |
+| By night | A place chosen |
 | --- | --- |
-| ![Day](docs/day.jpg) | ![Panel](docs/panel.jpg) |
+| ![Night](docs/night.jpg) | ![Panel](docs/panel.jpg) |
 
 ![Up close: the LINQ and the High Roller](docs/close.jpg)
 
@@ -45,6 +54,10 @@ npm run check      # type-check and tests
 Cloudflare Pages, Netlify, an S3 bucket, a kiosk's local web server), at a domain's root or under a path.
 There is no server side.
 
+Build with the address it will live at, `SITE_URL=https://example.org/las-vegas/ npm run build`, and links
+to it unfurl with a picture and a title (`public/og.png`). `.github/workflows/pages.yml` publishes to GitHub
+Pages that way: set Settings → Pages → Source to "GitHub Actions" and run the workflow.
+
 ### Options in the address
 
 | | |
@@ -54,12 +67,15 @@ There is no server side.
 | `?air=sim` / `?air=off` | simulated aircraft only / no aircraft |
 | `?intro=0` | no opening glide |
 | `?labels=0` | start with the names on the map off |
+| `?ui=0` | just the picture, no interface (`F` brings it back): for a spare screen or a wall |
+| `?x=&z=&span=&yaw=` | a view: where the camera is (in 100 m units from the map's origin), how much it shows, which corner it looks from. The page writes these itself as you move |
 | `?kiosk=1` | an unattended screen: no links that lead away; after two idle minutes it closes its panels and returns to the opening view |
 | `?px=3` | how many screen (CSS) pixels one pixel of the drawing is across: 1 to 3 by the screen's width unless said |
 | `?pr=1.5` | no pixel art: the same page drawn smooth at that pixel ratio, for comparison |
 
 Keys: arrows slide, `+` `−` zoom, `Q` `E` turn a quarter turn, `Home` the opening view, `N` the opening
-bearing, `P` places, `T` time, `L` names, `,` `.` previous and next place, `Esc` close.
+bearing, `P` places, `T` time, `L` names, `,` `.` previous and next place, `C` copy a link to this view,
+`S` save a picture, `F` hide the interface, `Esc` close.
 
 ## The look
 
@@ -79,6 +95,8 @@ The page is drawn the way Isometric NYC describes its own: *isometric pixel art 
   a real size, so they appear as you come closer.
 - **Hard shadows** that fall where the sun over Las Vegas really is, and a night that is the same picture
   with its lamps lit.
+
+![The opening view by day](docs/day.jpg)
 
 It is not a copy, and cannot be an exact one. Isometric NYC's picture was generated tile by tile by an
 image model from 3D renders, then kept as a finished image: every building has hand-finished-looking

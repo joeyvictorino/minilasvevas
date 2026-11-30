@@ -4,6 +4,8 @@
 //   ?air=sim       never call the live feed: the stand-in aircraft only.  ?air=off: no aircraft.
 //   ?intro=0       no opening glide
 //   ?labels=0      start with the map's lettering off
+//   ?ui=0          start with the interface out of the way: just the picture (F brings it back). For a
+//                  spare screen, a wall, a stream's background.
 //   ?kiosk=1       an unattended screen: no links that lead away, and after two idle minutes the
 //                  exhibit closes its panels and goes back to its opening view
 //   ?px=3          how many CSS pixels one pixel of the drawing is across (2 unless said; 1 is fine, 4 is chunky)
@@ -29,6 +31,8 @@ export const CONFIG = {
   intro: query.get('intro') !== '0',
   labels: query.get('labels') !== '0',
   kiosk: query.get('kiosk') === '1',
+  /** Start with the interface hidden. */
+  bare: query.get('ui') === '0',
   quality: number('q'),
   pixelRatio: number('pr'),
   /** The size of one pixel of the drawing in CSS pixels, if the address says. */

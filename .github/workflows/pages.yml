@@ -1,0 +1,50 @@
+# Publishes the exhibit to GitHub Pages: checks it, builds ./dist and puts it up.
+#
+# To use it: in the repository's Settings → Pages, set "Source" to "GitHub Actions". Then run this
+# workflow by hand (Actions → Publish to GitHub Pages → Run workflow), or push to main.
+name: Publish to GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - id: pages
+        uses: actions/configure-pages@v5
+      # The address it will be published at goes into the page, for link previews (vite.config.ts).
+      - run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

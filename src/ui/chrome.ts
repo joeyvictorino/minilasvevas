@@ -17,6 +17,10 @@ export interface ChromeHandlers {
   turn(): void;
   /** What the aircraft plate opens: the part of About that explains the aircraft. */
   aircraft(): void;
+  /** Copies a link to exactly what is on the page now. */
+  share(): void;
+  /** Saves the picture on the page now as an image. */
+  picture(): void;
 }
 
 export interface AirNote {
@@ -70,6 +74,9 @@ export function createChrome(root: HTMLElement, on: ChromeHandlers, opts: { kios
     h('button', { class: 'icon-btn', attrs: { type: 'button', 'aria-label': 'Farther', title: 'Farther (−)' }, on: { click: () => on.zoom(1 / 1.5) } }, icon('minus', 18)),
     h('button', { class: 'icon-btn compass', attrs: { type: 'button', 'aria-label': 'Turn the view a quarter turn', title: 'Turn the view (Q, E). The needle points north.' }, on: { click: () => on.turn() } }, needle),
     h('button', { class: 'icon-btn', attrs: { type: 'button', 'aria-label': 'The opening view', title: 'The opening view (Home)' }, on: { click: () => on.home() } }, icon('home', 18)),
+    // (Not on an unattended screen: there is nowhere for a link or a picture to go.)
+    opts.kiosk ? null : h('button', { class: 'icon-btn', attrs: { type: 'button', 'aria-label': 'Copy a link to this view', title: 'Copy a link to this view (C)' }, on: { click: () => on.share() } }, icon('share', 18)),
+    opts.kiosk ? null : h('button', { class: 'icon-btn', attrs: { type: 'button', 'aria-label': 'Save this view as a picture', title: 'Save this view as a picture (S)' }, on: { click: () => on.picture() } }, icon('camera', 18)),
   );
 
   // ── where the aircraft come from

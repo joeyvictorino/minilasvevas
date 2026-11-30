@@ -333,6 +333,7 @@ export const PLACES: Place[] = [
       'The lobby ceiling holds “Fiori di Como”: about 2,000 hand-blown glass flowers by the artist Dale Chihuly.',
       'The lake is filled from wells that once watered the Dunes golf course, not from the city’s drinking supply.',
       'At $1.6 billion, it was the most expensive hotel ever built when it opened.',
+      'On this table the fountains keep the real timetable: a show every half hour from 3 p.m. (from noon at weekends) and every 15 minutes from 8 p.m. to midnight.',
     ],
     world: 'Its glass-roofed Conservatory is replanted five times a year. One of the five displays celebrates the Lunar New Year, a welcome to the many visitors who come from Asia each winter.',
     stats: [['Opened', '1998'], ['Rooms', 'about 3,900'], ['Fountain height', 'up to 460 ft (140 m)']],
@@ -418,6 +419,7 @@ export const PLACES: Place[] = [
     facts: [
       'The wheel does not stop for boarding: it turns at about one foot a second, slowly enough to step on and off.',
       'About 2,000 LED lights can turn the rim any color.',
+      'The wheel on this table turns at the same pace: once round in half an hour. Watch a cabin for a minute.',
     ],
     world: 'Giant wheels are a friendly contest between cities: the London Eye (2000), the Singapore Flyer (2008), the High Roller (2014), and since 2021 Ain Dubai, which took the record at 820 feet (250 m).',
     stats: [['Opened', '2014'], ['Height', '550 ft (167.6 m)'], ['Cabins', '28']],

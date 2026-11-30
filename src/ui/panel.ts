@@ -39,6 +39,8 @@ export interface Panel {
   rect(): DOMRect | null;
   /** Puts the keyboard's focus on it (when it was opened from the keyboard). */
   focus(): void;
+  /** A line about what the place shown is doing at this moment (the fountains' next show), or none. */
+  setStatus(text: string | null): void;
   readonly element: HTMLElement;
 }
 
@@ -46,6 +48,7 @@ export function createPanel(root: HTMLElement, on: PanelHandlers): Panel {
   const kicker = h('p', { class: 'panel-kicker' });
   const title = h('h2', { class: 'panel-title', attrs: { id: 'panel-title', tabindex: -1 } });
   const tagline = h('p', { class: 'panel-tagline' });
+  const status = h('p', { class: 'panel-status', attrs: { hidden: true } });
   const body = h('div', { class: 'panel-body' });
   const prevName = h('span', { class: 'tour-name' });
   const nextName = h('span', { class: 'tour-name' });
@@ -66,6 +69,7 @@ export function createPanel(root: HTMLElement, on: PanelHandlers): Panel {
       kicker,
       title,
       tagline,
+      status,
     ),
     body,
     footer,
@@ -97,6 +101,7 @@ export function createPanel(root: HTMLElement, on: PanelHandlers): Panel {
       fill(kicker, h('span', { class: `kind kind-${place.kind}`, text: KIND_LABEL[place.kind] }), area ? h('span', { class: 'area', text: area }) : null);
       title.textContent = place.name;
       tagline.textContent = place.tagline;
+      status.hidden = true;
       fill(
         body,
         ...place.about.map((p) => h('p', { text: p })),
@@ -111,7 +116,16 @@ export function createPanel(root: HTMLElement, on: PanelHandlers): Panel {
       footer.hidden = false;
       reveal();
     },
+    setStatus(text) {
+      if (text === null) {
+        status.hidden = true;
+        return;
+      }
+      if (status.textContent !== text) status.textContent = text;
+      status.hidden = false;
+    },
     showAircraft(card) {
+      status.hidden = true;
       element.classList.add('is-aircraft');
       fill(kicker, h('span', { class: `kind ${card.simulated ? 'kind-sim' : 'kind-live'}`, text: card.simulated ? 'Simulated aircraft' : 'Live aircraft' }));
       title.textContent = card.title;

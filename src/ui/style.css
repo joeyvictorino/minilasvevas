@@ -46,6 +46,8 @@ body { overscroll-behavior: none; }
 #stage.pointing { cursor: pointer; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
+/* The interface out of the way (F): everything but a passing message. */
+#ui.bare > *:not(.toast) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.3s ease; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; }
 a { color: var(--accent); text-underline-offset: 2px; }
@@ -161,6 +163,8 @@ a.brand-council:hover { text-decoration: underline; }
 .kind-live::before, .kind-sim::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #25a866; }
 .kind-sim::before { background: #d79a2b; }
 .panel-title { margin: 0; font: 600 26px/1.14 var(--serif); letter-spacing: 0.003em; outline: none; text-wrap: balance; }
+.panel-status { margin: 10px 0 0; display: flex; align-items: center; gap: 8px; font: 600 12.5px/1.35 var(--sans); color: var(--text); }
+.panel-status::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 24%, transparent); }
 .panel-tagline { margin: 6px 0 0; font: italic 15.5px/1.35 var(--serif); color: var(--muted); text-wrap: pretty; }
 .panel-body { flex: 1; overflow-y: auto; padding: 14px 22px 18px; overscroll-behavior: contain; scrollbar-width: thin; }
 .panel-body p { margin: 0 0 12px; text-wrap: pretty; }

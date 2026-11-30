@@ -17,6 +17,7 @@
 //
 // `ICONS.on = false` leaves every one of them out and shows the model exactly as it was supplied.
 
+import { FOUNTAIN_SHOW, fountainState, wheelAngle, type TableTime } from './shows';
 import type { Sky } from '@/engine/api';
 import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Mat4Like, type Vec3 } from '@/engine/mat4';
 import { MeshBuilder, NEON, NO_INK, PATTERN, SCREEN, type MeshData } from '@/engine/mesh';
@@ -53,8 +54,8 @@ export interface IconContext {
   add(mesh: MeshBuilder | MeshData): void;
   /** A piece that moves, or whose lights are its own: built about its own origin and stood at `matrix`. `air`: a shaft of light. */
   part(name: string, mesh: MeshBuilder | MeshData, matrix: Mat4Like, opts?: { air?: boolean; shines?: boolean }): IconPart;
-  /** Called every frame with the page's running time in seconds and the hour's sky. */
-  animate(fn: (seconds: number, sky: Sky) => void): void;
+  /** Called every frame with the page's running time in seconds, the hour's sky, and the time on the table. */
+  animate(fn: (seconds: number, sky: Sky, time: TableTime) => void): void;
   /** A floodlight at a point of the table. */
   light(x: number, z: number, color: string, power: number): void;
   /** Where the landmark's name should go, if not over its tallest building. */
@@ -185,8 +186,10 @@ const REGISTRY: Record<string, Icon> = {
     }
     const at = (spin: number): number[] => compose(translation(cx, hub, cz), rotationY(turn), rotationZ(spin));
     const wheel = ctx.part('wheel', w, at(0));
-    // (It really takes half an hour to go round. Here, about two minutes, so that it can be seen to turn.)
-    ctx.animate((t) => wheel.setMatrix(at(t * 0.05)));
+    // It goes round at the real one's pace, once in half an hour. (Where the real wheel stands at any
+    // minute is not known here: only its pace is true. While a visitor looks at another hour the clock
+    // is still, and it turns on at the same pace.)
+    ctx.animate((t, _sky, time) => wheel.setMatrix(at(wheelAngle(time.ms + (time.live ? 0 : t * 1000)))));
     ctx.light(cx, cz, NEON_COLORS.magenta, 1.0);
     ctx.crown = [cx, hub + R, cz];
   },
@@ -307,10 +310,13 @@ const REGISTRY: Record<string, Icon> = {
       const [x, z] = at((i - (SHOOTERS - 1) / 2) * 0.14, -0.06);
       jets.push({ part: ctx.part('jet', jetMesh(`shooter${i}`, 0.017), translation(x, 0.02, z)), x, z, kind: 'shooter', i });
     }
-    ctx.animate((t) => {
-      // A show of about fifty seconds, then the lake lies still for a quarter of a minute.
-      const show = t % 66;
-      const on = Math.min(1, show / 3) * Math.min(1, Math.max(0, (52 - show) / 3));
+    ctx.animate((t, _sky, time) => {
+      // The fountains play when the real ones do (shows.ts): a show of about four minutes, then the
+      // lake lies still until the next. Looking at another hour, they play if that hour is one of theirs.
+      const f = fountainState(time.clock);
+      const playing = time.live ? f.playing : f.open;
+      const show = time.live ? f.since : t % FOUNTAIN_SHOW;
+      const on = playing ? Math.min(1, show / 3) * Math.min(1, Math.max(0, (FOUNTAIN_SHOW - 4 - show) / 3)) : 0;
       const mv = Math.floor(show / 17.5) % 3;
       for (const j of jets) {
         let hgt = 0;

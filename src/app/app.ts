@@ -131,9 +131,11 @@ export async function start(): Promise<void> {
   // ── the view
   const given = CONFIG.camera;
   const custom = given.span !== null || given.x !== null || given.yaw !== null;
+  // (Held upright, a phone shows a tall slice of the table: the opening view comes a little closer.)
+  const hero: CameraPose = window.innerHeight > window.innerWidth * 1.2 ? { ...HERO, zoom: ZOOM_SPAN / 26, target: [-15.5, 0.8, 7.5] } : HERO;
   const wanted: CameraPose = custom
     ? { yaw: given.yaw ?? HERO.yaw, pitch: given.pitch ?? HERO.pitch, zoom: ZOOM_SPAN / (given.span ?? 34), target: [given.x ?? HERO.target[0], 0.8, given.z ?? HERO.target[2]] }
-    : HERO;
+    : hero;
   const intro = CONFIG.intro && !reduced && !custom && !CONFIG.place;
   let view: ReturnType<typeof createView>;
   try {
@@ -343,8 +345,8 @@ export async function start(): Promise<void> {
   }
   function goHome(): void {
     clearChoice();
-    if (reduced) view.setCamera(HERO);
-    else view.glideTo(HERO, 2.2);
+    if (reduced) view.setCamera(hero);
+    else view.glideTo(hero, 2.2);
   }
 
   // ── the pointer
@@ -652,7 +654,7 @@ export async function start(): Promise<void> {
   veil.classList.add('done');
   document.title = `${SITE.title} · ${moment.sky.night > 0.45 ? 'tonight' : 'today'} in Las Vegas`;
   if (CONFIG.place && spots.has(CONFIG.place)) choosePlace(CONFIG.place, true);
-  else if (intro) window.setTimeout(() => view.glideTo(HERO, 7.5), 500);
+  else if (intro) window.setTimeout(() => view.glideTo(hero, 7.5), 500);
 
   // For the workbench and the photographs.
   Object.assign(globalThis, {

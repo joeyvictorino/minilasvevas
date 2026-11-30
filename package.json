@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run test",
     "shots": "node tools/shots.mjs",
-    "geodata": "node tools/geodata.mjs"
+    "geodata": "node tools/geodata.mjs",
+    "citymodel": "node tools/citymodel.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

@@ -8,7 +8,8 @@
 //     there on today's map (src/vegas/data/map.ts), which is how the Wynn is bronze and the MGM green,
 //     and how a click on a tower knows which resort it belongs to;
 //   - heights that have since been corrected. Where today's map gives the same building a different
-//     height (Resorts World was half built in 2021), today's is used;
+//     height, today's is used; a building whose height nobody recorded is given one by its size; and
+//     one tower that both have at its half-built height of 2021 is put right by hand (HEIGHT_FIXES);
 //   - what is not in it. Buildings on today's map that the model lacks, because they stand outside its
 //     edges (Downtown, the airport, the university) or were finished or mapped after it was made
 //     (Allegiant Stadium, Excalibur), are raised the same plain way from the same source. And what has
@@ -61,6 +62,13 @@ export const BUILDINGS = {
 
 /** Ground the model built on that has since been cleared: its buildings there are left out. */
 const CLEARED = ['ballpark'];
+
+/**
+ * Heights that the model and today's map both have wrong, put right by hand. There is one: the model
+ * was made while Resorts World was going up, and has its towers at the 60 m they had reached; the map
+ * has not been given their finished height since. They opened in June 2021 at about 205 m.
+ */
+const HEIGHT_FIXES: { place: string; was: number; now: number }[] = [{ place: 'resorts-world', was: 60, now: 205 }];
 
 interface Indexed<T> {
   item: T;
@@ -159,7 +167,10 @@ export function gatherBuildings(): CityBuilding[] {
     const metres = m.b.height > 0 ? m.b.height : m.b.levels > 0 ? m.b.levels * 3.4 + 1 : guessHeight(m.b.kind, m.area);
     out.push({ id: `o${m.i}`, ring: m.b.ring, metres, name: m.b.name, kind: m.b.kind, source: 'map', centre: m.centre, area: m.area, place: null, plain: !known });
   }
-  for (const b of out) b.place = siteAt(b.centre[0], b.centre[1])?.id ?? null;
+  for (const b of out) {
+    b.place = siteAt(b.centre[0], b.centre[1])?.id ?? null;
+    for (const fix of HEIGHT_FIXES) if (b.place === fix.place && b.source === 'model' && Math.abs(b.metres - fix.was) < 1) b.metres = fix.now;
+  }
   gathered = out;
   return out;
 }

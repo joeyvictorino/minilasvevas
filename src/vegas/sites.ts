@@ -53,7 +53,7 @@ export const SITES: Record<string, Site> = {
   unlv: { lat: 36.1048, lon: -115.1443, bearing: 270, ground: [[-2.55, -1.35, 1.1, 0.85]] },
   venetian: { lat: 36.1215, lon: -115.1697, bearing: 270, ground: [[-1.2, -1.45, 1.7, 1.9], [-4.2, -2.5, -1.2, 0.6]] },
   'wedding-chapel': { lat: 36.1552, lon: -115.1494, bearing: 90, ground: [[-0.14, -0.33, 0.52, 0.66]] },
-  'welcome-sign': { lat: 36.082, lon: -115.1728, bearing: 180, ground: [[-0.9, -0.5, 0.9, 0.5]] },
+  'welcome-sign': { lat: 36.082, lon: -115.1728, bearing: 180, ground: [[-0.2, -0.16, 0.2, 0.16]] },
   westgate: { lat: 36.1356, lon: -115.1515, bearing: 270, ground: [[-2.5, -1.4, 2, 2.75]] },
   wynn: { lat: 36.1266, lon: -115.1656, bearing: 270, ground: [[-1.3, -1.4, 1.3, 2.3], [-4, -2.9, -1.3, 1]] },
 };
